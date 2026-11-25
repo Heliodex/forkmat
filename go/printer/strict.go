@@ -570,6 +570,17 @@ func onlyUsedIn(list []ast.Stmt, i int, scope ast.Node) bool {
 		return false
 	}
 
+	// the identifiers of scope itself, by identity rather than position: -flatten moves a clause of a switch out after it, and the moved identifiers keep their positions inside the switch
+	inScope := map[*ast.Ident]bool{}
+
+	ast.Inspect(scope, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok {
+			inScope[id] = true
+		}
+
+		return true
+	})
+
 	for k, s := range list {
 		if k == i {
 			continue
@@ -578,7 +589,7 @@ func onlyUsedIn(list []ast.Stmt, i int, scope ast.Node) bool {
 		var outside bool
 
 		ast.Inspect(s, func(n ast.Node) bool {
-			if id, ok := n.(*ast.Ident); ok && names[id.Name] && (id.Pos() < scope.Pos() || id.Pos() >= scope.End()) {
+			if id, ok := n.(*ast.Ident); ok && names[id.Name] && !inScope[id] {
 				outside = true
 			}
 

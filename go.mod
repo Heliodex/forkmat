@@ -1,6 +1,6 @@
 module forkmat
 
-go 1.27.2
+go 1.28rc1
 
 require (
 	github.com/bombsimon/wsl/v5 v5.9.0

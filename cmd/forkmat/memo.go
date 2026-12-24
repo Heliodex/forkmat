@@ -21,12 +21,12 @@ type (
 func (c *memo[K, V]) get(key K, compute func() V) V {
 	c.mu.Lock()
 	if c.m == nil {
-		c.m = map[K]*memoEntry[V]{}
+		c.m = {}
 	}
 
 	e, ok := c.m[key]
 	if !ok {
-		e = &memoEntry[V]{}
+		e = {}
 		c.m[key] = e
 	}
 	c.mu.Unlock()

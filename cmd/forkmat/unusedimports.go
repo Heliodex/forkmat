@@ -48,7 +48,7 @@ func lineEdit(src []byte, fset *token.FileSet, from, to token.Pos) (textEdit, bo
 	lineStart := bytes.LastIndexByte(src[:start], '\n') + 1
 
 	if len(bytes.TrimSpace(src[lineStart:start])) != 0 {
-		return textEdit{}, false
+		return {}, false
 	}
 
 	lineEnd := len(src)
@@ -58,10 +58,10 @@ func lineEdit(src []byte, fset *token.FileSet, from, to token.Pos) (textEdit, bo
 	}
 
 	if rest := bytes.TrimSpace(src[end:lineEnd]); len(rest) != 0 && !bytes.HasPrefix(rest, []byte("//")) {
-		return textEdit{}, false
+		return {}, false
 	}
 
-	return textEdit{
+	return {
 		start: lineStart,
 		end: lineEnd,
 	}, true
@@ -132,12 +132,12 @@ func unusedImportSpecs(fset *token.FileSet, file *ast.File, dir string) []*ast.I
 func wholeDeclEdit(fset *token.FileSet, file *ast.File, src []byte, gd *ast.GenDecl, gone map[*ast.ImportSpec]bool) (textEdit, bool) {
 	for _, spec := range gd.Specs {
 		if is, ok := spec.(*ast.ImportSpec); !ok || !gone[is] {
-			return textEdit{}, false
+			return {}, false
 		}
 	}
 
 	if hasComment(file, gd.Pos(), gd.End()) {
-		return textEdit{}, false
+		return {}, false
 	}
 
 	return lineEdit(src, fset, gd.Pos(), gd.End())

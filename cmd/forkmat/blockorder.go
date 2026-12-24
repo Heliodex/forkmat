@@ -335,7 +335,7 @@ func blockOrder(list []ast.Stmt) []int {
 // blockEdit returns the edit that reorders the statements of list, a block whose opening token is at head, or reports false if they are already in order or the block is left alone. Each statement moves with the lines before it, which hold its comments (see assignRun).
 func (l layout) blockEdit(list []ast.Stmt, head token.Pos) (edit, bool) {
 	if len(list) < 2 || hasLabelOrGoto(list) {
-		return edit{}, false
+		return {}, false
 	}
 
 	var movable int
@@ -347,16 +347,16 @@ func (l layout) blockEdit(list []ast.Stmt, head token.Pos) (edit, bool) {
 	}
 
 	if movable == 0 {
-		return edit{}, false
+		return {}, false
 	}
 
 	if l.line(head) == l.line(list[0].Pos()) {
-		return edit{}, false
+		return {}, false
 	}
 
 	for i := 1; i < len(list); i++ {
 		if l.line(list[i-1].End()) == l.line(list[i].Pos()) {
-			return edit{}, false
+			return {}, false
 		}
 	}
 
@@ -371,7 +371,7 @@ func (l layout) blockEdit(list []ast.Stmt, head token.Pos) (edit, bool) {
 	}
 
 	if identity {
-		return edit{}, false
+		return {}, false
 	}
 
 	lo := l.lineEnd(l.off(head))
@@ -391,7 +391,7 @@ func (l layout) blockEdit(list []ast.Stmt, head token.Pos) (edit, bool) {
 		text = append(text, texts[k]...)
 	}
 
-	return edit{
+	return {
 		start: lo,
 		end: hi,
 		text: text,

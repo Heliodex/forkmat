@@ -246,8 +246,8 @@ func nameResults(fset *token.FileSet, comments []*ast.CommentGroup, ft *ast.Func
 			NamePos: results[i].Pos(),
 			Name: name,
 		}
-		fields[i] = &ast.Field{
-			Names: []*ast.Ident{id},
+		fields[i] = {
+			Names: {id},
 			Type: results[i],
 		}
 	}

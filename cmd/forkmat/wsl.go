@@ -50,7 +50,7 @@ const (
 func listedStmts(file *ast.File) (out []listedStmt) {
 	add := func(list []ast.Stmt) {
 		for i, s := range list {
-			out = append(out, listedStmt{
+			out = append(out, {
 				stmt: s,
 				list: list,
 				index: i,
@@ -84,7 +84,7 @@ func setAbove(i int, s listedStmt, message string, next, blank map[int]bool, num
 
 		if t, tried := trials[y]; !tried {
 			_, had := blank[y]
-			trials[y] = blankTrial{
+			trials[y] = {
 				had: had,
 				before: blank[y],
 			}
@@ -194,7 +194,7 @@ func wslDiagnostics(fset *token.FileSet, filename string, file *ast.File) []wslD
 		Files: []*ast.File{file},
 		TypesInfo: wslTypes(fset, filename, file),
 		Report: func(d analysis.Diagnostic) {
-			diags = append(diags, wslDiag{
+			diags = append(diags, {
 				pos: d.Pos,
 				message: d.Message,
 			})

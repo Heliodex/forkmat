@@ -172,27 +172,27 @@ func TestHoistVars(t *testing.T) {
 		{
 			name: "pure vars move above functions and join",
 			src: "package thing\n\nvar va = 1\n\nfunc c() int {\n\treturn 0\n}\n\nvar (\n\tvb = 2\n\tvc = 3\n)\n",
-			want: []string{"va", "vb", "vc", "c"},
+			want: {"va", "vb", "vc", "c"},
 		},
 		{
 			name: "a pure var moves above a var it refers to, which is then first",
 			src: "package p\n\nfunc f() {}\n\nvar y = x + 1\n\nvar x = 1\n",
-			want: []string{"x", "y", "f"},
+			want: {"x", "y", "f"},
 		},
 		{
 			name: "vars with effects move above functions, and join the vars there",
 			src: "package p\n\nfunc f() int { return 0 }\n\nvar a = f()\n\nvar b = 2\n",
-			want: []string{"a", "b", "f"},
+			want: {"a", "b", "f"},
 		},
 		{
 			name: "a pure var before a var with effects moves above it",
 			src: "package p\n\nfunc g() {}\n\nvar p = 1\n\nvar q = f()\n\nvar r = 2\n\nfunc f() int { return 0 }\n",
-			want: []string{"p", "q", "r", "f", "g"},
+			want: {"p", "q", "r", "f", "g"},
 		},
 		{
 			name: "a var with effects moves above a method, and the pure var after it follows",
 			src: "package p\n\nvar (\n\tf int\n)\n\nfunc (m *M) ApplyZ(z int) {\n\tm.Z += z\n}\n\nvar (\n\tTexts = [3]*T{{V(1)}, {V(2)}, {V(3)}}\n\tterrain = &Terrain{}\n)\n",
-			want: []string{"f", "Texts,terrain", "ApplyZ"},
+			want: {"f", "Texts,terrain", "ApplyZ"},
 		},
 	}
 

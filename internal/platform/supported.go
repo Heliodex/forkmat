@@ -25,7 +25,7 @@ func ASanSupported(goos, goarch string) bool {
 
 // Broken reports whether goos/goarch is considered a broken port. (See https://go.dev/wiki/PortingPolicy#broken-ports.)
 func Broken(goos, goarch string) bool {
-	return distInfo[OSArch{goos, goarch}].Broken
+	return distInfo[{goos, goarch}].Broken
 }
 
 // BuildModeSupported reports whether goos/goarch supports the given build mode using the given compiler. There is a copy of this function in cmd/dist/test.go.
@@ -34,7 +34,7 @@ func BuildModeSupported(compiler, buildmode, goos, goarch string) bool {
 		return true
 	}
 
-	if _, ok := distInfo[OSArch{goos, goarch}]; !ok {
+	if _, ok := distInfo[{goos, goarch}]; !ok {
 		return false // platform unrecognized
 	}
 
@@ -97,7 +97,7 @@ func BuildModeSupported(compiler, buildmode, goos, goarch string) bool {
 
 // CgoSupported reports whether goos/goarch supports cgo.
 func CgoSupported(goos, goarch string) bool {
-	return distInfo[OSArch{goos, goarch}].CgoSupported
+	return distInfo[{goos, goarch}].CgoSupported
 }
 
 // DefaultPIE reports whether goos/goarch produces a PIE binary when using the "default" buildmode. On Windows this is affected by -race, so force the caller to pass that in to centralize that choice.
@@ -143,7 +143,7 @@ func FIPS140Supported(goos, goarch string) bool {
 
 // FirstClass reports whether goos/goarch is considered a “first class” port. (See https://go.dev/wiki/PortingPolicy#first-class-ports.)
 func FirstClass(goos, goarch string) bool {
-	return distInfo[OSArch{goos, goarch}].FirstClass
+	return distInfo[{goos, goarch}].FirstClass
 }
 
 // FuzzSupported reports whether goos/goarch supports fuzzing ('go test -fuzz=.').

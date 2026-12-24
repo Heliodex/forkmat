@@ -287,7 +287,7 @@ func normalizedNumber(lit *ast.BasicLit) *ast.BasicLit {
 		return lit // nothing to do
 	}
 
-	return &ast.BasicLit{
+	return {
 		ValuePos: lit.ValuePos,
 		Kind: lit.Kind,
 		Value: x,
@@ -463,8 +463,8 @@ func (p *printer) setComment(g *ast.CommentGroup) {
 }
 
 func (p *printer) setLineComment(text string) {
-	p.setComment(&ast.CommentGroup{
-		List: []*ast.Comment{
+	p.setComment({
+		List: {
 			{
 				Slash: token.NoPos,
 				Text: text,
@@ -518,7 +518,7 @@ func sanitizeImportPath(lit *ast.BasicLit) *ast.BasicLit {
 		return lit // nothing wrong with lit
 	}
 
-	return &ast.BasicLit{
+	return {
 		ValuePos: lit.ValuePos,
 		Kind: token.STRING,
 		Value: s,

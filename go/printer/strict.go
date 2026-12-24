@@ -417,7 +417,7 @@ func mergeDoc(a, b *ast.CommentGroup) *ast.CommentGroup {
 		return a
 	}
 
-	return &ast.CommentGroup{
+	return {
 		List: append(append([]*ast.Comment{}, a.List...), b.List...),
 	}
 }
@@ -457,10 +457,10 @@ func mapKeyOf(e ast.Expr) (mapKey, bool) {
 		if x.Kind == token.STRING {
 			s, err := strconv.Unquote(x.Value)
 			if err != nil {
-				return mapKey{}, false
+				return {}, false
 			}
 
-			return mapKey{
+			return {
 				rank: rankString,
 				key: s,
 			}, true
@@ -468,35 +468,35 @@ func mapKeyOf(e ast.Expr) (mapKey, bool) {
 	case *ast.Ident:
 		switch x.Name {
 		case "nil":
-			return mapKey{
+			return {
 				rank: rankNil,
 			}, true
 		case "false":
-			return mapKey{
+			return {
 				rank: rankBool,
 				key: false,
 			}, true
 		case "true":
-			return mapKey{
+			return {
 				rank: rankBool,
 				key: true,
 			}, true
 		}
 
-		return mapKey{
+		return {
 			rank: rankName,
 			key: x.Name,
 		}, true
 	}
 
 	if v := numberLiteral(e); v != nil {
-		return mapKey{
+		return {
 			rank: rankNumber,
 			key: v,
 		}, true
 	}
 
-	return mapKey{}, false
+	return {}, false
 }
 
 // caseKeyOf returns the sort key of an expression of a case list: a map key (see mapKeyOf), or a character literal, which sorts among the numbers by its code point.
@@ -504,10 +504,10 @@ func caseKeyOf(e ast.Expr) (mapKey, bool) {
 	if lit, ok := e.(*ast.BasicLit); ok && lit.Kind == token.CHAR {
 		v := constant.MakeFromLiteral(lit.Value, lit.Kind, 0)
 		if v.Kind() != constant.Int {
-			return mapKey{}, false
+			return {}, false
 		}
 
-		return mapKey{
+		return {
 			rank: rankNumber,
 			key: v,
 		}, true
@@ -694,7 +694,7 @@ func (p *printer) commentInExcepts(from, to token.Pos, except []*ast.CommentGrou
 
 // commentInExcept reports whether a comment starts in the source range [from, to), other than the comment group except, which is printed where it stands.
 func (p *printer) commentInExcept(from, to token.Pos, except *ast.CommentGroup) bool {
-	return p.commentInExcepts(from, to, []*ast.CommentGroup{except})
+	return p.commentInExcepts(from, to, {except})
 }
 
 // strict reports whether the printer lays out code with StrictLayout.
@@ -740,12 +740,12 @@ func (p *printer) measured(n ast.Node) any {
 // sizeConfig is the configuration nodes are printed with to measure them. Sizes are cached per node (p.nodeSizes), so every measurement must use the same configuration. Under StrictLayout the measured text is that of the output, so number literals are spelled as they will be printed.
 func (p *printer) sizeConfig() Config {
 	if p.strict() {
-		return Config{
+		return {
 			Mode: RawFormat | StrictLayout | p.Mode&normalizeNumbers,
 		}
 	}
 
-	return Config{
+	return {
 		Mode: RawFormat,
 	}
 }
@@ -918,7 +918,7 @@ func (p *printer) strictFields(list []*ast.Field) []*ast.Field {
 	for _, f := range list {
 		if n := len(out); n > 0 && p.mergeable(out[n-1], f) {
 			prev := out[n-1]
-			out[n-1] = &ast.Field{
+			out[n-1] = {
 				Doc: prev.Doc,
 				Names: append(append([]*ast.Ident{}, prev.Names...), f.Names...),
 				// the type is f's: it then sits on f's line, with f's comment
@@ -1074,7 +1074,7 @@ func (p *printer) strictSortedMapElts(x *ast.CompositeLit) []ast.Expr {
 			literal = true
 		}
 
-		elts = append(elts, keyed{
+		elts = append(elts, {
 			rank: k.rank,
 			key: k.key,
 			elt: e,
@@ -1086,7 +1086,7 @@ func (p *printer) strictSortedMapElts(x *ast.CompositeLit) []ast.Expr {
 	}
 
 	slices.SortStableFunc(elts, func(a, b keyed) int {
-		return compareMapKeys(mapKey{a.rank, a.key}, mapKey{b.rank, b.key})
+		return compareMapKeys({a.rank, a.key}, {b.rank, b.key})
 	})
 
 	out := make([]ast.Expr, len(elts))
@@ -1503,7 +1503,7 @@ func joinTypeDecls(run []*ast.GenDecl, pos token.Pos) *ast.GenDecl {
 
 	last := run[len(run)-1]
 
-	return &ast.GenDecl{
+	return {
 		TokPos: pos,
 		Tok: run[0].Tok,
 		Lparen: pos,
@@ -1691,11 +1691,11 @@ func headerInit(s ast.Stmt) *ast.AssignStmt {
 		return nil
 	}
 
-	return &ast.AssignStmt{
-		Lhs: []ast.Expr{name},
+	return {
+		Lhs: {name},
 		TokPos: name.Pos(),
 		Tok: token.DEFINE,
-		Rhs: []ast.Expr{zero},
+		Rhs: {zero},
 	}
 }
 

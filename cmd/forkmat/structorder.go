@@ -46,7 +46,7 @@ func dirTypes(dir, pkg string, tests bool) []dirType {
 				if g, ok := d.(*ast.GenDecl); ok && g.Tok == token.TYPE {
 					for _, sp := range g.Specs {
 						ts := sp.(*ast.TypeSpec)
-						out = append(out, dirType{
+						out = append(out, {
 							file: name,
 							name: ts.Name.Name,
 							expr: ts.Type,

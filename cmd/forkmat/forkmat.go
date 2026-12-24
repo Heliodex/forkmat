@@ -153,12 +153,12 @@ func newSequencer(maxWeight int64, out, err io.Writer) *sequencer {
 	sem := semaphore.NewWeighted(maxWeight)
 	prev := make(chan *reporterState, 1)
 
-	prev <- &reporterState{
+	prev <- {
 		out: out,
 		err: err,
 	}
 
-	return &sequencer{
+	return {
 		sem: sem,
 		prev: prev,
 		maxWeight: maxWeight,
@@ -426,7 +426,7 @@ func formatSource(filename string, src []byte, fragmentOk, fromDisk bool, r *rep
 	if *wslFlag && rewritable && mode&printer.StrictLayout != 0 {
 		// -wsl prints the file again with the blank lines that the wsl linter asks for (see wsl.go)
 		return wslLayout(filename, func(blank map[int]bool) ([]byte, error) {
-			return format(fileSet, file, sourceAdj, indentAdj, src, printer.Config{
+			return format(fileSet, file, sourceAdj, indentAdj, src, {
 				Mode: mode,
 				Tabwidth: tabWidth,
 				StmtBlank: blank,
@@ -434,7 +434,7 @@ func formatSource(filename string, src []byte, fragmentOk, fromDisk bool, r *rep
 		})
 	}
 
-	res, err := format(fileSet, file, sourceAdj, indentAdj, src, printer.Config{
+	res, err := format(fileSet, file, sourceAdj, indentAdj, src, {
 		Mode: mode,
 		Tabwidth: tabWidth,
 	})

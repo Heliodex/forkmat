@@ -214,7 +214,7 @@ func assignDeps(run []unit) [][]int {
 	declares := make([]map[string]bool, len(run))
 
 	for t, u := range run {
-		mentions[t] = map[string]bool{}
+		mentions[t] = {}
 
 		ast.Inspect(u.body, func(n ast.Node) bool {
 			if id, ok := n.(*ast.Ident); ok {
@@ -224,7 +224,7 @@ func assignDeps(run []unit) [][]int {
 			return true
 		})
 
-		declares[t] = map[string]bool{}
+		declares[t] = {}
 
 		for _, n := range u.names {
 			declares[t][n] = true
@@ -374,7 +374,7 @@ func enclosingModule(dir string) (string, string) {
 	m := modules.get(dir, func() [2]string {
 		root, mod := findEnclosingModule(dir)
 
-		return [2]string{root, mod}
+		return {root, mod}
 	})
 
 	return m[0], m[1]
@@ -407,20 +407,20 @@ func (l layout) assignRun(list []ast.Stmt, i, j int, head token.Pos) (edit, bool
 
 	if i == 0 {
 		if l.line(head) == l.line(list[0].Pos()) {
-			return edit{}, false
+			return {}, false
 		}
 
 		lo = l.lineEnd(l.off(head))
 	} else {
 		if l.line(list[i-1].End()) == l.line(list[i].Pos()) {
-			return edit{}, false
+			return {}, false
 		}
 
 		lo = l.lineEnd(l.off(list[i-1].End()))
 	}
 
 	if j < len(list) && l.line(list[j-1].End()) == l.line(list[j].Pos()) {
-		return edit{}, false
+		return {}, false
 	}
 
 	hi := l.lineEnd(l.off(list[j-1].End()))
@@ -439,11 +439,11 @@ func (l layout) assignRun(list []ast.Stmt, i, j int, head token.Pos) (edit, bool
 			}
 		}
 
-		run = append(run, unit{
+		run = append(run, {
 			kind: token.DEFINE,
 			names: names,
 			body: as,
-			objs: []any{as},
+			objs: {as},
 			start: as.Pos(),
 			end: as.End(),
 		})
@@ -464,7 +464,7 @@ func (l layout) assignRun(list []ast.Stmt, i, j int, head token.Pos) (edit, bool
 	}
 
 	if identity {
-		return edit{}, false
+		return {}, false
 	}
 
 	var text []byte
@@ -473,7 +473,7 @@ func (l layout) assignRun(list []ast.Stmt, i, j int, head token.Pos) (edit, bool
 		text = append(text, texts[t]...)
 	}
 
-	return edit{
+	return {
 		start: lo,
 		end: hi,
 		text: text,
@@ -747,7 +747,7 @@ func packageDir(path, srcDir string) string {
 	// a directory outside any module is searched the same way from any directory, so it shares one memory
 	root, _ := enclosingModule(srcDir)
 
-	return packageDirs.get([2]string{path, root}, func() string {
+	return packageDirs.get({path, root}, func() string {
 		return findPackageDir(path, srcDir)
 	})
 }
@@ -1079,7 +1079,7 @@ func specUnit(tok token.Token, sp ast.Spec) unit {
 
 	switch sp := sp.(type) {
 	case *ast.TypeSpec:
-		names = []string{sp.Name.Name}
+		names = {sp.Name.Name}
 
 		if sp.Doc != nil {
 			start = sp.Doc.Pos()
@@ -1096,11 +1096,11 @@ func specUnit(tok token.Token, sp ast.Spec) unit {
 		}
 	}
 
-	return unit{
+	return {
 		kind: tok,
 		names: names,
 		body: sp,
-		objs: []any{sp},
+		objs: {sp},
 		start: start,
 		end: end,
 	}
@@ -1115,13 +1115,13 @@ func specRunEdit(l layout, file *ast.File, decls []ast.Decl, i, j int) (edit, bo
 
 	if i == 0 {
 		if l.line(file.Name.End()) == l.line(declStart(decls[0])) {
-			return edit{}, false
+			return {}, false
 		}
 
 		lo = l.lineEnd(l.off(file.Name.End()))
 	} else {
 		if l.line(decls[i-1].End()) == l.line(declStart(decls[i])) {
-			return edit{}, false
+			return {}, false
 		}
 
 		lo = l.lineEnd(l.off(decls[i-1].End()))
@@ -1131,7 +1131,7 @@ func specRunEdit(l layout, file *ast.File, decls []ast.Decl, i, j int) (edit, bo
 	hi := l.lineEnd(l.off(last))
 
 	if j < len(decls) && l.line(last) == l.line(declStart(decls[j])) {
-		return edit{}, false
+		return {}, false
 	}
 
 	var (
@@ -1157,7 +1157,7 @@ func specRunEdit(l layout, file *ast.File, decls []ast.Decl, i, j int) (edit, bo
 
 		// a group with a comment anywhere in it is left alone: its comments would not follow their specs once they are sorted, and the next pass would sort them differently
 		if l.commentIn(l.off(g.TokPos), l.off(g.Rparen)+1) {
-			return edit{}, false
+			return {}, false
 		}
 
 		groupCut := l.lineEnd(l.off(g.Lparen))
@@ -1190,7 +1190,7 @@ func specRunEdit(l layout, file *ast.File, decls []ast.Decl, i, j int) (edit, bo
 	}
 
 	if identity && j-i == 1 {
-		return edit{}, false // a single declaration, or a group, already in order
+		return {}, false // a single declaration, or a group, already in order
 	}
 
 	var text []byte
@@ -1199,7 +1199,7 @@ func specRunEdit(l layout, file *ast.File, decls []ast.Decl, i, j int) (edit, bo
 		text = append(text, texts[t]...)
 	}
 
-	return edit{
+	return {
 		start: lo,
 		end: hi,
 		text: text,
@@ -1309,21 +1309,21 @@ func hoistVars(fset *token.FileSet, file *ast.File, src []byte) []byte {
 func unitOf(d ast.Decl) (unit, bool) {
 	if d, ok := d.(*ast.FuncDecl); ok {
 		if d.Body == nil || d.Recv == nil && d.Name.Name == "init" {
-			return unit{}, false
+			return {}, false
 		}
 
 		if d.Recv != nil {
 			recv := receiverType(d.Recv)
 			if recv == "" {
-				return unit{}, false
+				return {}, false
 			}
 
-			return unit{
+			return {
 				kind: token.FUNC,
 				method: true,
-				names: []string{recv + "." + d.Name.Name},
+				names: {recv + "." + d.Name.Name},
 				body: d.Body,
-				objs: []any{d},
+				objs: {d},
 				start: declStart(d),
 				end: d.End(),
 				methodName: d.Name.Name,
@@ -1331,11 +1331,11 @@ func unitOf(d ast.Decl) (unit, bool) {
 			}, true
 		}
 
-		return unit{
+		return {
 			kind: token.FUNC,
-			names: []string{d.Name.Name},
+			names: {d.Name.Name},
 			body: d.Body,
-			objs: []any{d},
+			objs: {d},
 			start: declStart(d),
 			end: d.End(),
 			sels: selectorNames(d.Body),
@@ -1343,7 +1343,7 @@ func unitOf(d ast.Decl) (unit, bool) {
 	}
 
 	// const, var and type declarations are reordered by reorderSpecRuns
-	return unit{}, false
+	return {}, false
 }
 
 // reorderFuncSlots is the pass over the functions and methods of the file. Each
@@ -1411,7 +1411,7 @@ func reorderFuncSlots(fset *token.FileSet, file *ast.File, src []byte) []byte {
 
 		// the unit that moves into the slot keeps its own lines
 		unitDecl := slots[from]
-		edits = append(edits, edit{
+		edits = append(edits, {
 			start: cut[slot],
 			end: cut[slot+1],
 			text: append([]byte{}, src[cut[unitDecl]:cut[unitDecl+1]]...),
@@ -1573,7 +1573,7 @@ func reorderedSource(fset *token.FileSet, filename string, src []byte) []byte {
 		return out
 	}
 
-	return reordered.get(reorderKey{filename, sha256.Sum256(src)}, func() []byte {
+	return reordered.get({filename, sha256.Sum256(src)}, func() []byte {
 		out, _ := reorderSource(token.NewFileSet(), filename, src)
 
 		return out

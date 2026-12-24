@@ -12,11 +12,11 @@ func CountFlags(_ string, _ flag.FlagSet) {}
 func Inc(_ string) {}
 
 func New(_ string) dummyCounter {
-	return dummyCounter{}
+	return {}
 }
 
 func NewStack(_ string, _ int) dummyCounter {
-	return dummyCounter{}
+	return {}
 }
 
 func Open() {}

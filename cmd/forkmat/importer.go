@@ -166,7 +166,7 @@ func (l *depImporter) importPkg(path, dir string, chain int) (*types.Package, er
 
 	e, ok := l.entries[key]
 	if !ok {
-		e = &importEntry{
+		e = {
 			done: make(chan struct{}),
 			owner: chain,
 		}

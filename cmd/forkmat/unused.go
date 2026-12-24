@@ -8,7 +8,7 @@ import (
 
 // unusedBlank returns the blank identifier at the position of id.
 func unusedBlank(id *ast.Ident) *ast.Ident {
-	return &ast.Ident{
+	return {
 		NamePos: id.Pos(),
 		Name: "_",
 	}
@@ -134,7 +134,7 @@ func unusedDiscard(s *ast.AssignStmt) []ast.Stmt {
 		return nil
 	}
 
-	return []ast.Stmt{
+	return {
 		&ast.AssignStmt{
 			Lhs: lhs,
 			Tok: token.ASSIGN,
@@ -146,7 +146,7 @@ func unusedDiscard(s *ast.AssignStmt) []ast.Stmt {
 // unusedAssign removes or blanks the unused names a := statement declares.
 func unusedAssign(fset *token.FileSet, s *ast.AssignStmt, refs map[*ast.Object]int, comments []*ast.CommentGroup) []ast.Stmt {
 	if s.Tok != token.DEFINE {
-		return []ast.Stmt{s}
+		return {s}
 	}
 
 	var (
@@ -157,7 +157,7 @@ func unusedAssign(fset *token.FileSet, s *ast.AssignStmt, refs map[*ast.Object]i
 	for i, l := range s.Lhs {
 		id, ok := l.(*ast.Ident)
 		if !ok {
-			return []ast.Stmt{s}
+			return {s}
 		}
 
 		if id.Name == "_" {
@@ -172,12 +172,12 @@ func unusedAssign(fset *token.FileSet, s *ast.AssignStmt, refs map[*ast.Object]i
 	}
 
 	if len(unused) == 0 {
-		return []ast.Stmt{s}
+		return {s}
 	}
 
 	if len(unused) == named {
 		if unusedNearComment(fset, comments, s) {
-			return []ast.Stmt{s}
+			return {s}
 		}
 
 		return unusedDiscard(s)
@@ -201,7 +201,7 @@ func unusedAssign(fset *token.FileSet, s *ast.AssignStmt, refs map[*ast.Object]i
 		s.Tok = token.ASSIGN
 	}
 
-	return []ast.Stmt{s}
+	return {s}
 }
 
 // unusedRefs counts the identifiers of file that are bound to each object. A local variable that appears once, at its declaration, is never referenced.
@@ -234,7 +234,7 @@ func unusedSpecNames(vs *ast.ValueSpec, refs map[*ast.Object]int) (out []int) {
 func unusedDecl(fset *token.FileSet, s *ast.DeclStmt, refs map[*ast.Object]int, comments []*ast.CommentGroup) []ast.Stmt {
 	g, ok := s.Decl.(*ast.GenDecl)
 	if !ok || g.Tok != token.VAR {
-		return []ast.Stmt{s}
+		return {s}
 	}
 
 	var (
@@ -293,13 +293,13 @@ func unusedDecl(fset *token.FileSet, s *ast.DeclStmt, refs map[*ast.Object]int, 
 	}
 
 	if !changed {
-		return []ast.Stmt{s}
+		return {s}
 	}
 
 	if len(specs) == 0 {
 		if unusedNearComment(fset, comments, s) {
 			// the declaration's own comment would be left behind; the specs were not changed yet
-			return []ast.Stmt{s}
+			return {s}
 		}
 
 		return nil
@@ -307,7 +307,7 @@ func unusedDecl(fset *token.FileSet, s *ast.DeclStmt, refs map[*ast.Object]int, 
 
 	g.Specs = specs
 
-	return []ast.Stmt{s}
+	return {s}
 }
 
 // unusedStmt returns what replaces s after the unused local variables it declares are removed, if any.
@@ -319,7 +319,7 @@ func unusedStmt(fset *token.FileSet, s ast.Stmt, refs map[*ast.Object]int, comme
 		return unusedDecl(fset, s, refs, comments)
 	}
 
-	return []ast.Stmt{s}
+	return {s}
 }
 
 // This file implements -unused: a local variable that is declared but never referenced is removed. The value is kept where evaluating it has an effect, or where it names an imported package, so x := f() becomes _ = f(), x := <-ch becomes _ = <-ch, and x := pkg.T{} becomes _ = pkg.T{}. Otherwise the statement goes: x := 5 disappears.

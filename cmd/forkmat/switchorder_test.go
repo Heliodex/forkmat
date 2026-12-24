@@ -22,12 +22,12 @@ func TestSwitchCaseOrderComments(t *testing.T) {
 		{
 			name: "a comment in a clause that moves earlier stays in it",
 			body: "switch k {\ncase KindB:\nreturn 2\ncase KindA:\n// about a\nreturn 1\n}",
-			order: []string{"case KindA:", "// about a", "case KindB:"},
+			order: {"case KindA:", "// about a", "case KindB:"},
 		},
 		{
 			name: "a comment in a clause that a clause before it would pass keeps the switch",
 			body: "switch k {\ncase KindB:\n// about b\nreturn 2\ncase KindA:\nreturn 1\n}",
-			order: []string{"case KindB:", "// about b", "case KindA:"},
+			order: {"case KindB:", "// about b", "case KindA:"},
 		},
 	}
 

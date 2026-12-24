@@ -123,7 +123,7 @@ func formatDocComment(list []*ast.Comment) []*ast.Comment {
 			Text: "/*\n" + text + "*/",
 		}
 
-		return []*ast.Comment{c}
+		return {c}
 	}
 
 	// For // comment, return sequence of // lines.
@@ -143,20 +143,20 @@ func formatDocComment(list []*ast.Comment) []*ast.Comment {
 			line = "// " + line
 		}
 
-		out = append(out, &ast.Comment{
+		out = append(out, {
 			Slash: slash,
 			Text: line,
 		})
 	}
 
 	if len(directives) > 0 {
-		out = append(out, &ast.Comment{
+		out = append(out, {
 			Slash: slash,
 			Text: "//",
 		})
 
 		for _, c := range directives {
-			out = append(out, &ast.Comment{
+			out = append(out, {
 				Slash: slash,
 				Text: c.Text,
 			})

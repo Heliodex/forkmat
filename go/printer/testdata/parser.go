@@ -305,7 +305,7 @@ func (p *parser) makeIdentList(list []ast.Expr) []*ast.Ident {
 
 			p.errorExpected(pos, "identifier")
 
-			ident = &ast.Ident{
+			ident = {
 				NamePos: pos,
 				Name: "_",
 				Obj: nil,
@@ -388,7 +388,7 @@ func (p *parser) consumeComment() (comment *ast.Comment, endline int) {
 		}
 	}
 
-	comment = &ast.Comment{
+	comment = {
 		Slash: p.pos,
 		Text: p.lit,
 	}
@@ -415,7 +415,7 @@ func (p *parser) consumeCommentGroup() (comments *ast.CommentGroup, endline int)
 	}
 
 	// add comment group to the comments list
-	comments = &ast.CommentGroup{
+	comments = {
 		List: list,
 	}
 	p.comments = append(p.comments, comments)
@@ -510,7 +510,7 @@ func (p *parser) parseIdent() *ast.Ident {
 		p.expect(token.IDENT) // use expect() error handling
 	}
 
-	return &ast.Ident{
+	return {
 		NamePos: pos,
 		Name: name,
 		Obj: nil,
@@ -633,7 +633,7 @@ func parseImportSpec(p *parser, doc *ast.CommentGroup, _ int) ast.Spec {
 	case token.IDENT:
 		ident = p.parseIdent()
 	case token.PERIOD:
-		ident = &ast.Ident{
+		ident = {
 			NamePos: p.pos,
 			Name: ".",
 			Obj: nil,
@@ -645,7 +645,7 @@ func parseImportSpec(p *parser, doc *ast.CommentGroup, _ int) ast.Spec {
 	var path *ast.BasicLit
 
 	if p.tok == token.STRING {
-		path = &ast.BasicLit{p.pos, p.tok, p.lit}
+		path = {p.pos, p.tok, p.lit}
 
 		p.next()
 	} else {
@@ -680,7 +680,7 @@ func (p *parser) parseBranchStmt(tok token.Token) *ast.BranchStmt {
 
 	p.expectSemi()
 
-	return &ast.BranchStmt{
+	return {
 		TokPos: pos,
 		Tok: tok,
 		Label: label,
@@ -716,7 +716,7 @@ func (p *parser) parseGenDecl(keyword token.Token, f parseSpecFunction) *ast.Gen
 		list = append(list, f(p, nil, 0))
 	}
 
-	return &ast.GenDecl{
+	return {
 		Doc: doc,
 		TokPos: pos,
 		Tok: keyword,
@@ -812,7 +812,7 @@ func (p *parser) parseCallOrConversion(fun ast.Expr) *ast.CallExpr {
 	p.exprLev--
 	rparen := p.expect(token.RPAREN)
 
-	return &ast.CallExpr{
+	return {
 		Fun: fun,
 		Lparen: lparen,
 		Args: list,
@@ -1011,7 +1011,7 @@ func (p *parser) parseBlockStmt() *ast.BlockStmt {
 
 	rbrace := p.expect(token.RBRACE)
 
-	return &ast.BlockStmt{
+	return {
 		Lbrace: lbrace,
 		List: list,
 		Rbrace: rbrace,
@@ -1035,7 +1035,7 @@ func (p *parser) parseBody(scope *ast.Scope) *ast.BlockStmt {
 
 	rbrace := p.expect(token.RBRACE)
 
-	return &ast.BlockStmt{
+	return {
 		Lbrace: lbrace,
 		List: list,
 		Rbrace: rbrace,
@@ -1111,7 +1111,7 @@ func (p *parser) parseFieldDecl(scope *ast.Scope) *ast.Field {
 	var tag *ast.BasicLit
 
 	if p.tok == token.STRING {
-		tag = &ast.BasicLit{p.pos, p.tok, p.lit}
+		tag = {p.pos, p.tok, p.lit}
 
 		p.next()
 	}
@@ -1176,9 +1176,9 @@ func (p *parser) parseStructType() *ast.StructType {
 	rbrace := p.expect(token.RBRACE)
 
 	// TODO(gri): store struct scope in AST
-	return &ast.StructType{
+	return {
 		Struct: pos,
-		Fields: &ast.FieldList{
+		Fields: {
 			Opening: lbrace,
 			List: list,
 			Closing: rbrace,
@@ -1195,7 +1195,7 @@ func (p *parser) parsePointerType() *ast.StarExpr {
 	star := p.expect(token.MUL)
 	base := p.parseType()
 
-	return &ast.StarExpr{
+	return {
 		Star: star,
 		X: base,
 	}
@@ -1332,7 +1332,7 @@ func (p *parser) parseParameterList(scope *ast.Scope, ellipsisOk bool) (params [
 		for i, x := range list {
 			p.resolve(x)
 
-			params[i] = &ast.Field{
+			params[i] = {
 				Type: x,
 			}
 		}
@@ -1356,7 +1356,7 @@ func (p *parser) parseParameters(scope *ast.Scope, ellipsisOk bool) *ast.FieldLi
 
 	rparen := p.expect(token.RPAREN)
 
-	return &ast.FieldList{
+	return {
 		Opening: lparen,
 		List: params,
 		Closing: rparen,
@@ -1374,11 +1374,11 @@ func (p *parser) parseResult(scope *ast.Scope) *ast.FieldList {
 
 	if typ := p.tryType(); typ != nil {
 		list := make([]*ast.Field, 1)
-		list[0] = &ast.Field{
+		list[0] = {
 			Type: typ,
 		}
 
-		return &ast.FieldList{
+		return {
 			List: list,
 		}
 	}
@@ -1406,7 +1406,7 @@ func (p *parser) parseFuncType() (*ast.FuncType, *ast.Scope) {
 	scope := ast.NewScope(p.topScope) // function scope
 	params, results := p.parseSignature(scope)
 
-	return &ast.FuncType{pos, params, results}, scope
+	return {pos, params, results}, scope
 }
 
 func (p *parser) parseMethodSpec(scope *ast.Scope) *ast.Field {
@@ -1425,7 +1425,7 @@ func (p *parser) parseMethodSpec(scope *ast.Scope) *ast.Field {
 
 	if ident, isIdent := x.(*ast.Ident); isIdent && p.tok == token.LPAREN {
 		// method
-		idents = []*ast.Ident{ident}
+		idents = {ident}
 		scope := ast.NewScope(nil) // method scope
 		params, results := p.parseSignature(scope)
 		typ = &ast.FuncType{token.NoPos, params, results}
@@ -1467,9 +1467,9 @@ func (p *parser) parseInterfaceType() *ast.InterfaceType {
 	rbrace := p.expect(token.RBRACE)
 
 	// TODO(gri): store interface scope in AST
-	return &ast.InterfaceType{
+	return {
 		Interface: pos,
-		Methods: &ast.FieldList{
+		Methods: {
 			Opening: lbrace,
 			List: list,
 			Closing: rbrace,
@@ -1493,7 +1493,7 @@ func (p *parser) parseMapType() *ast.MapType {
 
 	value := p.parseType()
 
-	return &ast.MapType{
+	return {
 		Map: pos,
 		Key: key,
 		Value: value,
@@ -1525,7 +1525,7 @@ func (p *parser) parseChanType() *ast.ChanType {
 
 	value := p.parseType()
 
-	return &ast.ChanType{pos, dir, value}
+	return {pos, dir, value}
 }
 
 // If the result is an identifier, it is not resolved.
@@ -1768,7 +1768,7 @@ func (p *parser) parseReturnStmt() *ast.ReturnStmt {
 
 	p.expectSemi()
 
-	return &ast.ReturnStmt{
+	return {
 		Return: pos,
 		Results: x,
 	}
@@ -1819,7 +1819,7 @@ func (p *parser) parseCaseClause(exprSwitch bool) *ast.CaseClause {
 
 	p.closeScope()
 
-	return &ast.CaseClause{
+	return {
 		Case: pos,
 		List: list,
 		Colon: colon,
@@ -2134,7 +2134,7 @@ func (p *parser) parseIfStmt() *ast.IfStmt {
 		p.expectSemi()
 	}
 
-	return &ast.IfStmt{
+	return {
 		If: pos,
 		Init: s,
 		Cond: x,
@@ -2237,7 +2237,7 @@ func (p *parser) parseCommClause() *ast.CommClause {
 
 	p.closeScope()
 
-	return &ast.CommClause{
+	return {
 		Case: pos,
 		Comm: comm,
 		Colon: colon,
@@ -2376,7 +2376,7 @@ func (p *parser) parseSelectStmt() *ast.SelectStmt {
 		Rbrace: rbrace,
 	}
 
-	return &ast.SelectStmt{
+	return {
 		Select: pos,
 		Body: body,
 	}
@@ -2642,7 +2642,7 @@ func (p *parser) parseReceiver(scope *ast.Scope) *ast.FieldList {
 		p.errorExpected(pos, "exactly one receiver")
 
 		// TODO determine a better range for BadExpr below
-		par.List = []*ast.Field{
+		par.List = {
 			{
 				Type: &ast.BadExpr{
 					From: pos,
@@ -2661,7 +2661,7 @@ func (p *parser) parseReceiver(scope *ast.Scope) *ast.FieldList {
 	if _, isIdent := base.(*ast.Ident); !isIdent {
 		p.errorExpected(base.Pos(), "(unqualified) identifier")
 
-		par.List = []*ast.Field{
+		par.List = {
 			{
 				Type: &ast.BadExpr{
 					From: recv.Pos(),
@@ -2824,5 +2824,5 @@ func (p *parser) parseFile() *ast.File {
 	}
 
 	// TODO(gri): store p.imports in AST
-	return &ast.File{doc, pos, ident, decls, p.pkgScope, p.imports, p.unresolved[0:i], p.comments}
+	return {doc, pos, ident, decls, p.pkgScope, p.imports, p.unresolved[0:i], p.comments}
 }

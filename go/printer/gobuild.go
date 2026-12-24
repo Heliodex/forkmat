@@ -138,7 +138,7 @@ func (p *printer) fixGoBuildLines() {
 		if len(p.plusBuild) > 0 {
 			lines, err := constraint.PlusBuildLines(x)
 			if err != nil {
-				lines = []string{"// +build error: " + err.Error()}
+				lines = {"// +build error: " + err.Error()}
 			}
 
 			for _, line := range lines {

@@ -115,7 +115,7 @@ func checkModerniseFiles(fset *token.FileSet, files []*ast.File, goVersion strin
 
 // checkModernise type-checks the file on its own, under the Go version of its module. Errors are expected for names declared in other files, and are ignored: an expression whose type cannot be found has no entry, and the analyzers leave it alone. The import pass uses it, which needs only the names of the imports.
 func checkModernise(fset *token.FileSet, file *ast.File, goVersion string) (*types.Package, *types.Info) {
-	return checkModerniseFiles(fset, []*ast.File{file}, goVersion)
+	return checkModerniseFiles(fset, {file}, goVersion)
 }
 
 // enabledSuite returns the analyzers whose fixes the flags enable, in the order they run.
@@ -166,7 +166,7 @@ func goDirective(gomod []byte) string {
 
 // importFact copies the fact that analyzer a exported for obj into fact, and reports whether there was one.
 func (r *moderniseRun) importFact(a *analysis.Analyzer, obj types.Object, fact analysis.Fact) bool {
-	stored, ok := r.facts[factKey{a, obj, reflect.TypeOf(fact)}]
+	stored, ok := r.facts[{a, obj, reflect.TypeOf(fact)}]
 	if !ok {
 		return false
 	}
@@ -199,7 +199,7 @@ func (r *moderniseRun) editsOf(fix analysis.SuggestedFix) ([]textEdit, bool) {
 			end = r.fset.Position(te.End).Offset
 		}
 
-		edits = append(edits, textEdit{
+		edits = append(edits, {
 			start: start,
 			end: end,
 			text: te.NewText,
@@ -220,7 +220,7 @@ func (r *moderniseRun) readFile(name string) ([]byte, error) {
 
 // pass returns the pass that runs analyzer a, with the results of the analyzers it requires in resultOf.
 func (r *moderniseRun) pass(a *analysis.Analyzer, resultOf map[*analysis.Analyzer]any) *analysis.Pass {
-	return &analysis.Pass{
+	return {
 		Analyzer: a,
 		Fset: r.fset,
 		Files: r.files,
@@ -236,7 +236,7 @@ func (r *moderniseRun) pass(a *analysis.Analyzer, resultOf map[*analysis.Analyze
 			return r.importFact(a, obj, fact)
 		},
 		ExportObjectFact: func(obj types.Object, fact analysis.Fact) {
-			r.facts[factKey{a, obj, reflect.TypeOf(fact)}] = fact
+			r.facts[{a, obj, reflect.TypeOf(fact)}] = fact
 		},
 	}
 }
@@ -247,7 +247,7 @@ func (r *moderniseRun) runAnalyzer(a *analysis.Analyzer, resultOf map[*analysis.
 
 	defer func() {
 		if p := recover(); p != nil {
-			res = analysisResult{
+			res = {
 				err: fmt.Errorf("%s: %v", a.Name, p),
 			}
 		}
@@ -259,7 +259,7 @@ func (r *moderniseRun) runAnalyzer(a *analysis.Analyzer, resultOf map[*analysis.
 
 	value, err := a.Run(r.pass(a, resultOf))
 
-	return analysisResult{
+	return {
 		value: value,
 		err: err,
 	}

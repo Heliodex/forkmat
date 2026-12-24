@@ -349,7 +349,7 @@ func checkPackage(filename string, file *ast.File, onDisk bool, target []byte) *
 		// the file keeps its positions: it is registered with the base it was parsed with
 		fset.AddFile(filename, int(file.FileStart), int(file.FileEnd-file.FileStart))
 
-		files = []*ast.File{file}
+		files = {file}
 	} else {
 		for _, path := range packagePaths(filename, file.Name.Name) {
 			// a nil source of type []byte would parse as an empty file, so the file is read from disk unless its source is given
@@ -378,7 +378,7 @@ func checkPackage(filename string, file *ast.File, onDisk bool, target []byte) *
 // packageConstFiles returns the files of the package of file, for the constant positions (see indexConsts): the file as its source src gives it, and the siblings as they are on disk. The siblings are read from disk, so that the numbering of their constants does not change while the file is being edited; the file's own constants are numbered from its source, so that an unsaved constant is numbered too.
 func packageConstFiles(filename string, src []byte, file *ast.File) []*ast.File {
 	if !onDisk(filename) {
-		return []*ast.File{file}
+		return {file}
 	}
 
 	var files []*ast.File

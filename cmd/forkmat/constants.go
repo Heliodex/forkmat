@@ -293,19 +293,19 @@ func constHoistCandidate(fset *token.FileSet, info *types.Info, scope ast.Node, 
 	case *ast.SwitchStmt:
 		init = s.Init
 	default:
-		return constCandidate{}, false
+		return {}, false
 	}
 
 	a, ok := defineOf(init)
 	if !ok {
-		return constCandidate{}, false
+		return {}, false
 	}
 
 	name := identOf(a.Lhs[0])
 	typ, ok := constVar(fset, info, scope, name, a.Rhs[0], false, true)
 
 	if !ok {
-		return constCandidate{}, false
+		return {}, false
 	}
 
 	c := mk(constHoist, st, name, typ)
@@ -317,7 +317,7 @@ func constHoistCandidate(fset *token.FileSet, info *types.Info, scope ast.Node, 
 // constCandidateOf returns the candidate that the statement st, at index i of list, makes, if it makes one. scope is the node that holds list.
 func constCandidateOf(fset *token.FileSet, info *types.Info, scope ast.Node, list *[]ast.Stmt, i int, st ast.Stmt) (constCandidate, bool) {
 	mk := func(kind constKind, stmt ast.Stmt, name *ast.Ident, typ string) constCandidate {
-		return constCandidate{
+		return {
 			offset: fset.Position(name.Pos()).Offset,
 			kind: kind,
 			list: list,
@@ -332,14 +332,14 @@ func constCandidateOf(fset *token.FileSet, info *types.Info, scope ast.Node, lis
 	case *ast.AssignStmt:
 		a, ok := defineOf(s)
 		if !ok {
-			return constCandidate{}, false
+			return {}, false
 		}
 
 		name := identOf(a.Lhs[0])
 		typ, ok := constVar(fset, info, scope, name, a.Rhs[0], false, false)
 
 		if !ok {
-			return constCandidate{}, false
+			return {}, false
 		}
 
 		c := mk(constDefine, s, name, typ)
@@ -349,17 +349,17 @@ func constCandidateOf(fset *token.FileSet, info *types.Info, scope ast.Node, lis
 	case *ast.DeclStmt:
 		gd, ok := s.Decl.(*ast.GenDecl)
 		if !ok || gd.Tok != token.VAR || len(gd.Specs) != 1 {
-			return constCandidate{}, false
+			return {}, false
 		}
 
 		vs := gd.Specs[0].(*ast.ValueSpec)
 		if len(vs.Names) != 1 || len(vs.Values) != 1 {
-			return constCandidate{}, false
+			return {}, false
 		}
 
 		typ, ok := constVar(fset, info, scope, vs.Names[0], vs.Values[0], vs.Type != nil, false)
 		if !ok {
-			return constCandidate{}, false
+			return {}, false
 		}
 
 		// the type is the one written, or else the one that := gives
@@ -549,7 +549,7 @@ func constantsOnce(filename string, src []byte) []byte {
 	var kept []int
 
 	for _, off := range offsets {
-		if _, ok := constantsWith(filename, src, []int{off}, base); ok {
+		if _, ok := constantsWith(filename, src, {off}, base); ok {
 			kept = append(kept, off)
 		}
 	}

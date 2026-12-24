@@ -159,7 +159,7 @@ func set(x, y reflect.Value) {
 // apply replaces each AST field x in val with f(x), returning val. To avoid extra conversions, f operates on the reflect.Value form.
 func apply(f func(reflect.Value) reflect.Value, val reflect.Value) reflect.Value {
 	if !val.IsValid() {
-		return reflect.Value{}
+		return {}
 	}
 
 	// *ast.Objects introduce cycles and are likely incorrect after rewrite; don't follow them but replace with nil instead
@@ -195,14 +195,14 @@ func apply(f func(reflect.Value) reflect.Value, val reflect.Value) reflect.Value
 // subst returns a copy of pattern with values from m substituted in place of wildcards and pos used as the position of tokens from the pattern. if m == nil, subst returns a copy of pattern and doesn't change the line number information.
 func subst(m map[string]reflect.Value, pattern, pos reflect.Value) reflect.Value {
 	if !pattern.IsValid() {
-		return reflect.Value{}
+		return {}
 	}
 
 	// Wildcard gets replaced with map value.
 	if m != nil && pattern.Type() == identType {
 		if name := pattern.Interface().(*ast.Ident).Name; isWildcard(name) {
 			if old, ok := m[name]; ok {
-				return subst(nil, old, reflect.Value{})
+				return subst(nil, old, {})
 			}
 		}
 	}
@@ -281,7 +281,7 @@ func rewriteFile(fileSet *token.FileSet, pattern, replace ast.Expr, p *ast.File)
 	rewriteVal = func(val reflect.Value) reflect.Value {
 		// don't bother if val is invalid to start with
 		if !val.IsValid() {
-			return reflect.Value{}
+			return {}
 		}
 
 		val = apply(rewriteVal, val)

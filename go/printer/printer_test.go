@@ -138,7 +138,7 @@ func TestBaseIndent(t *testing.T) {
 			}).Fprint(&buf, fset, file)
 
 			// all code must be indented by at least 'indent' tabs
-			lines := bytes.Split(buf.Bytes(), []byte{'\n'})
+			lines := bytes.Split(buf.Bytes(), {'\n'})
 
 			for i, line := range lines {
 				if len(line) == 0 {
@@ -1581,19 +1581,19 @@ func fibo(n int) {
 		t.Error("expected offset 1") // error in test
 	}
 
-	testComment(t, f, len(src), &ast.Comment{
+	testComment(t, f, len(src), {
 		Slash: pos,
 		Text: "//-style comment",
 	})
-	testComment(t, f, len(src), &ast.Comment{
+	testComment(t, f, len(src), {
 		Slash: pos,
 		Text: "/*-style comment */",
 	})
-	testComment(t, f, len(src), &ast.Comment{
+	testComment(t, f, len(src), {
 		Slash: pos,
 		Text: "/*-style \n comment */",
 	})
-	testComment(t, f, len(src), &ast.Comment{
+	testComment(t, f, len(src), {
 		Slash: pos,
 		Text: "/*-style comment \n\n\n */",
 	})

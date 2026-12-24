@@ -36,7 +36,7 @@ func literalKeys(t *testing.T, src string) (out []string) {
 		}
 
 		if len(keys) == 0 {
-			keys = []string{"-"}
+			keys = {"-"}
 		}
 
 		out = append(out, strings.Join(keys, ","))
@@ -55,22 +55,22 @@ func TestStructLiteralOrder(t *testing.T) {
 		{
 			name: "keys follow the declaration",
 			src: "package p\n\ntype S struct{ B, A int; C string }\n\nvar v = S{C: \"c\", A: 1, B: 2}\n",
-			want: []string{"B,A,C"},
+			want: {"B,A,C"},
 		},
 		{
 			name: "an anonymous struct type follows its own declaration",
 			src: "package p\n\nvar v = struct{ Y, X int }{X: 1, Y: 2}\n",
-			want: []string{"Y,X"},
+			want: {"Y,X"},
 		},
 		{
 			name: "an unresolved type keeps its order",
 			src: "package p\n\nvar v = Unknown{B: 1, A: 2}\n",
-			want: []string{"B,A"},
+			want: {"B,A"},
 		},
 		{
 			name: "a value with a call keeps the order",
 			src: "package p\n\ntype S struct{ B, A int }\n\nvar v = S{A: f(), B: 2}\n\nfunc f() int { return 1 }\n",
-			want: []string{"A,B"},
+			want: {"A,B"},
 		},
 	}
 

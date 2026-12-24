@@ -93,17 +93,17 @@ func tgs(x, y []string) []pair {
 	}
 
 	seq := make([]pair, 2+k)
-	seq[1+k] = pair{len(x), len(y)} // sentinel at end
+	seq[1+k] = {len(x), len(y)} // sentinel at end
 	lastj := n
 
 	for i := n - 1; i >= 0; i-- {
 		if L[i] == k && J[i] < lastj {
-			seq[k] = pair{xi[i], yi[J[i]]}
+			seq[k] = {xi[i], yi[J[i]]}
 			k--
 		}
 	}
 
-	seq[0] = pair{0, 0} // sentinel at start
+	seq[0] = {0, 0} // sentinel at start
 
 	return seq
 }
@@ -221,7 +221,7 @@ func Diff(oldName string, old []byte, newName string, newText []byte) []byte {
 		}
 
 		// Otherwise start a new chunk.
-		chunk = pair{end.x - C, end.y - C}
+		chunk = {end.x - C, end.y - C}
 
 		for _, s := range x[chunk.x:end.x] {
 			ctext = append(ctext, " "+s)

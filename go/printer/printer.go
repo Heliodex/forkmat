@@ -1397,7 +1397,7 @@ func (cfg *Config) fprint(output io.Writer, fset *token.FileSet, node any, nodeS
 	// print outstanding comments
 	p.impliedSemi = false // EOF acts like a newline
 
-	p.flush(token.Position{
+	p.flush({
 		Offset: infinity,
 		Line: infinity,
 	}, token.EOF)

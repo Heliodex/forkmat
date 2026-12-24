@@ -12,7 +12,7 @@ import (
 
 func TestStripParens1(t *testing.T) {
 	paren := func(x ast.Expr) *ast.ParenExpr {
-		return &ast.ParenExpr{
+		return {
 			X: x,
 		}
 	}

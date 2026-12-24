@@ -62,7 +62,7 @@ func BuildModeSupported(compiler, buildmode, goos, goarch string) bool {
 		return false
 	case "c-shared":
 		switch platform {
-		case "android/386", "android/amd64", "android/arm", "android/arm64", "darwin/amd64", "darwin/arm64", "freebsd/amd64", "linux/386", "linux/amd64", "linux/arm", "linux/arm64", "linux/loong64", "linux/ppc64", "linux/ppc64le", "linux/riscv64", "linux/s390x", "wasip1/wasm", "windows/386", "windows/amd64", "windows/arm64":
+		case "android/386", "android/amd64", "android/arm", "android/arm64", "darwin/amd64", "darwin/arm64", "freebsd/amd64", "linux/386", "linux/amd64", "linux/arm", "linux/arm64", "linux/loong64", "linux/ppc64", "linux/ppc64le", "linux/riscv64", "linux/s390x", "wasip1/wasm", "wasip1/wasm32", "windows/386", "windows/amd64", "windows/arm64":
 			return true
 		}
 
@@ -71,7 +71,7 @@ func BuildModeSupported(compiler, buildmode, goos, goarch string) bool {
 		return true
 	case "pie":
 		switch platform {
-		case "aix/ppc64", "android/386", "android/amd64", "android/arm", "android/arm64", "darwin/amd64", "darwin/arm64", "freebsd/amd64", "ios/amd64", "ios/arm64", "linux/386", "linux/amd64", "linux/arm", "linux/arm64", "linux/loong64", "linux/ppc64", "linux/ppc64le", "linux/riscv64", "linux/s390x", "openbsd/arm64", "windows/386", "windows/amd64", "windows/arm64":
+		case "aix/ppc64", "android/386", "android/amd64", "android/arm", "android/arm64", "darwin/amd64", "darwin/arm64", "freebsd/amd64", "ios/amd64", "ios/arm64", "linux/386", "linux/amd64", "linux/arm", "linux/arm64", "linux/loong64", "linux/ppc64", "linux/ppc64le", "linux/riscv64", "linux/s390x", "openbsd/amd64", "openbsd/arm64", "windows/386", "windows/amd64", "windows/arm64":
 			return true
 		}
 
@@ -131,9 +131,10 @@ func ExecutableHasDWARF(goos, _ string) bool {
 
 // FIPS140Supported reports whether goos/goarch supports FIPS 140-3 mode. It does not consider non-platform constraints such as the purego build tag, -asan, or GOEXPERIMENT=boringcrypto. There is a copy of this function in cmd/dist/test.go.
 func FIPS140Supported(goos, goarch string) bool {
-	// Keep this in sync with crypto/internal/fips140.Supported.
+	// Keep this in sync with crypto/internal/fips140.go:Supported.
+	// Keep this in sync with cmd/dist/test.go:fips140Supported.
 	switch {
-	case goarch == "wasm", goos == "windows" && goarch == "386", goos == "openbsd", goos == "aix":
+	case goarch == "wasm", goarch == "wasm32", goos == "windows" && goarch == "386", goos == "openbsd", goos == "aix":
 		return false
 	}
 
@@ -222,6 +223,22 @@ func MustLinkExternal(goos, goarch string, withCgo bool) bool {
 	}
 
 	return false
+}
+
+// MustLinkExternalWithoutHostObj reports whether goos/goarch requires
+// external linking for a cgo program that has no C host objects, such as a
+// program that uses the pure Go runtime/cgo (GOEXPERIMENT=runtimecgopurego)
+// and only cgo bindings (CGO_ENABLED=bindings).
+//
+// It differs from MustLinkExternal(goos, goarch, true), which describes
+// programs with C host objects, only on android/arm64, where the internal
+// linker can link such a program.
+func MustLinkExternalWithoutHostObj(goos, goarch string) bool {
+	if goos == "android" && goarch == "arm64" {
+		return false
+	}
+
+	return MustLinkExternal(goos, goarch, true)
 }
 
 func (p OSArch) String() string {

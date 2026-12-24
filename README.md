@@ -1,8 +1,8 @@
 # gofmt, out of the Go tree
 
-A working copy of Go's formatter, `cmd/gofmt`, taken from the **go1.27.4** release tag (`7b28810`, `[release-branch.go1.27] go1.27.4`) and made to build as a standalone module so it can be modified, instrumented and stepped through.
+A working copy of Go's formatter, `cmd/gofmt`, taken from the **go1.28rc1** release tag and made to build as a standalone module so it can be modified, instrumented and stepped through.
 
-Source: <https://pkg.go.dev/cmd/gofmt> documents the command; the code itself lives at <https://github.com/golang/go/tree/go1.27.4/src/cmd/gofmt>.
+Source: <https://pkg.go.dev/cmd/gofmt> documents the command; the code itself lives at <https://github.com/golang/go/tree/go1.28rc1/src/cmd/gofmt>.
 
 ## Layout
 
@@ -38,7 +38,13 @@ go build -o gofmt-bin ./gofmt
 go test ./gofmt            # upstream tests + golden files
 ```
 
-Checked against the installed `gofmt` (go1.27.2): identical output on the same input. `cmd/gofmt` is byte-identical between go1.27.2 and go1.27.4.
+`cmd/gofmt` is byte-identical between go1.27.4 and go1.28rc1. The go1.28 changes to `src/go/printer` are merged into `go/printer`:
+
+- composite literals with an omitted type, such as `var p Point = {1, 2}`, get the parentheses they need in the header of an `if`, `for` or `switch`
+- a function type with an unparenthesised result keeps the parentheses that the next token would otherwise change the meaning of, such as `(func() T)[x]`
+- parentheses around a condition are dropped in more cases
+
+The parser for omitted types and the end of smart quotes in doc comments come from the standard library, so they apply when built with go1.28.
 
 `gofmt -all` enables `-strict`, `-modernise`, `-vetfix`, `-inline`, `-composite`, `-constants`, `-unused`, `-unconvert`, `-flatten`, `-namedresults`, `-wsl`, `-testnames`, `-mergecases` and `-omitcases` together. Each of them is described below.
 

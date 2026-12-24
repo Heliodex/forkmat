@@ -43,8 +43,9 @@ const (
 	// PtrSize is the size of a pointer in bytes - unsafe.Sizeof(uintptr(0)) but as an ideal constant. It is also the size of the machine's native word size (that is, 4 on 32-bit systems, 8 on 64-bit).
 	PtrSize = 4 << (^uintptr(0) >> (bits.UintSize - 1))
 
-	// Int64Align is the required alignment for a 64-bit integer (4 on 32-bit systems, 8 on 64-bit).
-	Int64Align = PtrSize
+	// Int64Align is the required alignment for a 64-bit integer. It is 8 on
+	// wasm32 and 64-bit systems, and 4 on other 32-bit systems.
+	Int64Align = PtrSize + 4*IsWasm32
 
 	// PtrBits is bit width of a pointer.
 	PtrBits = PtrSize * 8

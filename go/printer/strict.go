@@ -422,26 +422,6 @@ func mergeDoc(a, b *ast.CommentGroup) *ast.CommentGroup {
 	}
 }
 
-// needsParens reports whether x, printed where an operator of precedence prec1 binds, must keep parentheses. Primary expressions never need them. Types, composite and function literals, and unary <- and ~ always keep theirs: for those, dropping the parentheses could change how the code parses. A parenthesized composite literal also keeps its parentheses wherever one appears inside, so that a control clause still parses.
-func needsParens(x ast.Expr, prec1 int) bool {
-	if hasCompositeLit(x) {
-		return true
-	}
-
-	switch x := x.(type) {
-	case *ast.BasicLit, *ast.CallExpr, *ast.Ident, *ast.IndexExpr, *ast.IndexListExpr, *ast.SelectorExpr, *ast.SliceExpr, *ast.TypeAssertExpr:
-		return false
-	case *ast.BinaryExpr:
-		return x.Op.Precedence() < prec1
-	case *ast.StarExpr:
-		return token.UnaryPrec < prec1
-	case *ast.UnaryExpr:
-		return x.Op == token.ARROW || x.Op == token.TILDE || token.UnaryPrec < prec1
-	}
-
-	return true
-}
-
 // numberLiteral returns the value of an integer or floating-point literal, with an optional minus sign, or nil if e is anything else.
 func numberLiteral(e ast.Expr) constant.Value {
 	switch x := e.(type) {
@@ -992,30 +972,6 @@ func (p *printer) strictFitsOneLine(x *ast.CompositeLit) bool {
 	return size <= strictMaxSize
 }
 
-// strictParenExpr prints a parenthesized expression under StrictLayout. The parentheses are dropped when the precedence of the context already groups the expression (see needsParens), and any chain of parentheses collapses to a single pair.
-func (p *printer) strictParenExpr(x *ast.ParenExpr, prec1, depth int) {
-	inner := x.X
-
-	for {
-		px, ok := inner.(*ast.ParenExpr)
-		if !ok {
-			break
-		}
-
-		inner = px.X
-	}
-
-	if !needsParens(inner, prec1) {
-		p.expr1(inner, prec1, depth)
-		return
-	}
-
-	p.print(token.LPAREN)
-	p.expr0(inner, reduceDepth(depth))
-	p.setPos(x.Rparen)
-	p.print(token.RPAREN)
-}
-
 // strictSingleSpec reports whether a parenthesized declaration with one spec is printed without its parentheses under StrictLayout: a group of one spec, with no comment inside its parentheses, reads as the single declaration it holds.
 func (p *printer) strictSingleSpec(d *ast.GenDecl) bool {
 	return p.strict() && len(d.Specs) == 1 && !p.commentIn(d.Lparen, d.Rparen)
@@ -1291,6 +1247,56 @@ func (p *printer) strictImportSpecs(d *ast.GenDecl) []ast.Spec {
 	return specs
 }
 
+// strictNeedsParens reports whether x, printed where an operator of precedence prec1 binds, must keep parentheses. Primary expressions never need them. Types, composite and function literals, and unary <- and ~ always keep theirs: for those, dropping the parentheses could change how the code parses. A parenthesized composite literal also keeps its parentheses wherever one appears inside, so that a control clause still parses.
+func strictNeedsParens(x ast.Expr, prec1 int) bool {
+	if hasCompositeLit(x) {
+		return true
+	}
+
+	switch x := x.(type) {
+	case *ast.BasicLit, *ast.CallExpr, *ast.Ident, *ast.IndexExpr, *ast.IndexListExpr, *ast.SelectorExpr, *ast.SliceExpr, *ast.TypeAssertExpr:
+		return false
+	case *ast.BinaryExpr:
+		return x.Op.Precedence() < prec1
+	case *ast.StarExpr:
+		return token.UnaryPrec < prec1
+	case *ast.UnaryExpr:
+		return x.Op == token.ARROW || x.Op == token.TILDE || token.UnaryPrec < prec1
+	}
+
+	return true
+}
+
+// strictParenExpr prints a parenthesized expression under StrictLayout. The parentheses are dropped when the precedence of the context already groups the expression (see strictNeedsParens), and any chain of parentheses collapses to a single pair.
+func (p *printer) strictParenExpr(x *ast.ParenExpr, prec1, depth int) {
+	inner := x.X
+
+	for {
+		px, ok := inner.(*ast.ParenExpr)
+		if !ok {
+			break
+		}
+
+		inner = px.X
+	}
+
+	if !strictNeedsParens(inner, prec1) {
+		p.expr1(inner.Pos(), inner, prec1, depth)
+		return
+	}
+
+	p.print(token.LPAREN)
+
+	p.exprLev++
+
+	p.expr0(inner, reduceDepth(depth))
+
+	p.exprLev--
+
+	p.setPos(x.Rparen)
+	p.print(token.RPAREN)
+}
+
 // strictOperand returns the operand e as it prints under StrictLayout when it is an operand of an operator of precedence prec1: if its parentheses are dropped, the parenthesized expression itself, otherwise e.
 func strictOperand(e ast.Expr, prec1 int) ast.Expr {
 	px, ok := e.(*ast.ParenExpr)
@@ -1309,7 +1315,7 @@ func strictOperand(e ast.Expr, prec1 int) ast.Expr {
 		inner = ipx.X
 	}
 
-	if needsParens(inner, prec1) {
+	if strictNeedsParens(inner, prec1) {
 		return e
 	}
 

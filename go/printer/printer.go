@@ -90,7 +90,8 @@ type (
 
 		// Current state
 		mode pmode // current printer mode
-		level int // level == 0: outside composite literal; level > 0: inside composite literal
+		level, // level == 0: outside composite literal; level > 0: inside composite literal
+		exprLev int // < 0: in control clause, >= 0: in expression (mirrors go/parser)
 		prevOpen, // previous non-brace "open" token (, [, or token.ILLEGAL
 		lastTok token.Token // last token printed (token.ILLEGAL if it's whitespace)
 		indent int // current indentation

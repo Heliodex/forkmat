@@ -159,12 +159,7 @@ var (
 			panic(fmt.Sprintf("%v: %v", cmd, out))
 		}
 
-		ok, err := strconv.ParseBool(string(bytes.TrimSpace(out)))
-		if err != nil {
-			panic(fmt.Sprintf("%v: non-boolean output %q", cmd, out))
-		}
-
-		return ok
+		return string(bytes.TrimSpace(out)) == "1"
 	})
 
 	// NoSpecialBuildTypes indicates a standard, no cgo go build.
@@ -180,7 +175,7 @@ func Builder() string {
 // CPUIsSlow reports whether the CPU running the test is suspected to be slow.
 func CPUIsSlow() bool {
 	switch runtime.GOARCH {
-	case "arm", "mips", "mips64", "mips64le", "mipsle", "wasm":
+	case "arm", "mips", "mips64", "mips64le", "mipsle", "wasm", "wasm32":
 		return true
 	}
 
@@ -535,6 +530,7 @@ func WriteImportcfg(tb testing.TB, dstPath string, packageFiles map[string]strin
 		// Use 'go list' to resolve any missing packages and rewrite the import map.
 		cmd := Command(tb, GoToolPath(tb), "list", "-export", "-deps", "-f", `{{if ne .ImportPath "command-line-arguments"}}{{if .Export}}{{.ImportPath}}={{.Export}}{{end}}{{end}}`)
 		cmd.Args = append(cmd.Args, pkgs...)
+		cmd.Env = append(cmd.Environ(), "TESTGO_EXPORT_ARCHIVE=1")
 		cmd.Stderr = &strings.Builder{}
 
 		out, err := cmd.Output()

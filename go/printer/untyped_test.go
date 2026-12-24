@@ -1,16 +1,17 @@
 package printer_test
 
 import (
+	"forkmat/go/printer"
 	"go/parser"
 	"go/token"
 	"strings"
 	"testing"
-
-	"forkmat/go/printer"
 )
 
 func TestStrictUntypedLitParens(t *testing.T) {
-	for _, tt := range []struct{ src, want string }{
+	for _, tt := range []struct {
+		src, want string
+	}{
 		{"if (x != {1}) {\n}", "if x != {1} {\n}"},
 		{"for (x == {}) {\n}", "for x == {} {\n}"},
 		{"switch (x == {}) {\n}", "switch x == {} {\n}"},
@@ -22,6 +23,7 @@ func TestStrictUntypedLitParens(t *testing.T) {
 	} {
 		src := "package p\n\nfunc f() {\n\t" + strings.ReplaceAll(tt.src, "\n", "\n\t") + "\n}\n"
 		fset := token.NewFileSet()
+
 		file, err := parser.ParseFile(fset, "", src, parser.SkipObjectResolution)
 		if err != nil {
 			t.Fatal(err)
@@ -29,7 +31,11 @@ func TestStrictUntypedLitParens(t *testing.T) {
 
 		var out strings.Builder
 
-		cfg := printer.Config{Mode: printer.UseSpaces | printer.TabIndent | printer.StrictLayout, Tabwidth: 8}
+		cfg := printer.Config{
+			Mode: printer.UseSpaces | printer.TabIndent | printer.StrictLayout,
+			Tabwidth: 8,
+		}
+
 		if err := cfg.Fprint(&out, fset, file); err != nil {
 			t.Fatal(err)
 		}

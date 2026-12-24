@@ -146,12 +146,12 @@ func isTypeName(x ast.Expr) bool {
 // leftmostUntypedLit reports whether x, printed under StrictLayout, starts with a composite literal without a type. In a control clause, such a literal could be read as the opening brace of the block.
 func leftmostUntypedLit(x ast.Expr) bool {
 	switch x := x.(type) {
-	case *ast.CompositeLit:
-		return x.Type == nil
 	case *ast.BinaryExpr:
 		return leftmostUntypedLit(strictOperand(x.X, x.Op.Precedence()))
 	case *ast.CallExpr:
 		return leftmostUntypedLit(strictOperand(x.Fun, token.HighestPrec))
+	case *ast.CompositeLit:
+		return x.Type == nil
 	case *ast.IndexExpr:
 		return leftmostUntypedLit(strictOperand(x.X, token.HighestPrec))
 	case *ast.IndexListExpr:

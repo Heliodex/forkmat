@@ -108,7 +108,7 @@ func checkModerniseFiles(fset *token.FileSet, files []*ast.File, goVersion strin
 	}
 
 	// the path has a dot, so that the analyzers do not take the package for a standard one
-	pkg, _ := conf.Check("gofmt.invalid/"+files[0].Name.Name, fset, files, info)
+	pkg, _ := conf.Check("forkmat.invalid/"+files[0].Name.Name, fset, files, info)
 
 	return pkg, info
 }

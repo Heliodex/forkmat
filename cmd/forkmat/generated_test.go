@@ -45,6 +45,7 @@ func TestGeneratedFileIsNotRewritten(t *testing.T) {
 
 			t.Cleanup(func() {
 				*strict = false
+				*write = false
 			})
 
 			*write = true

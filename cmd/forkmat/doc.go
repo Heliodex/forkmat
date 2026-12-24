@@ -1,28 +1,28 @@
 /*
-Gofmt formats Go programs.
+forkmat formats Go programs.
 It uses tabs for indentation and blanks for alignment.
 Alignment assumes that an editor is using a fixed-width font.
 
 Without an explicit path, it processes the standard input.  Given a file,
 it operates on that file; given a directory, it operates on all .go files in
 that directory, recursively.  (Files starting with a period are ignored.)
-By default, gofmt prints the reformatted sources to standard output.
+By default, forkmat prints the reformatted sources to standard output.
 
 Usage:
 
-	gofmt [flags] [path ...]
+	forkmat [flags] [path ...]
 
 The flags are:
 
 	-d
 		Do not print reformatted sources to standard output.
-		If a file's formatting is different than gofmt's, print diffs
+		If a file's formatting is different than forkmat's, print diffs
 		to standard output.
 	-e
 		Print all (including spurious) errors.
 	-l
 		Do not print reformatted sources to standard output.
-		If a file's formatting is different from gofmt's, print its name
+		If a file's formatting is different from forkmat's, print its name
 		to standard output.
 	-r rule
 		Apply the rewrite rule to the source before reformatting.
@@ -30,8 +30,8 @@ The flags are:
 		Try to simplify code (after applying the rewrite rule, if any).
 	-w
 		Do not print reformatted sources to standard output.
-		If a file's formatting is different from gofmt's, overwrite it
-		with gofmt's version. If an error occurred during overwriting,
+		If a file's formatting is different from forkmat's, overwrite it
+		with forkmat's version. If an error occurred during overwriting,
 		the original file is restored from an automatic backup.
 
 Debugging support:
@@ -48,30 +48,30 @@ In the pattern, single-character lowercase identifiers serve as
 wildcards matching arbitrary sub-expressions; those expressions
 will be substituted for the same identifiers in the replacement.
 
-When gofmt reads from standard input, it accepts either a full Go program
+When forkmat reads from standard input, it accepts either a full Go program
 or a program fragment.  A program fragment must be a syntactically
 valid declaration list, statement list, or expression.  When formatting
-such a fragment, gofmt preserves leading indentation as well as leading
+such a fragment, forkmat preserves leading indentation as well as leading
 and trailing spaces, so that individual sections of a Go program can be
-formatted by piping them through gofmt.
+formatted by piping them through forkmat.
 
 # Examples
 
 To check files for unnecessary parentheses:
 
-	gofmt -r '(a) -> a' -l *.go
+	forkmat -r '(a) -> a' -l *.go
 
 To remove the parentheses:
 
-	gofmt -r '(a) -> a' -w *.go
+	forkmat -r '(a) -> a' -w *.go
 
 To convert the package tree from explicit slice upper bounds to implicit ones:
 
-	gofmt -r 'α[β:len(α)] -> α[β:]' -w $GOROOT/src
+	forkmat -r 'α[β:len(α)] -> α[β:]' -w $GOROOT/src
 
 # The simplify command
 
-When invoked with -s gofmt will make the following source transformations where possible.
+When invoked with -s forkmat will make the following source transformations where possible.
 
 	An array, slice, or map composite literal of the form:
 		[]T{T{}, T{}}

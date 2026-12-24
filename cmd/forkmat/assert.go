@@ -8,7 +8,7 @@ func mustBe[T any](v any) T {
 	if !ok {
 		var zero T
 
-		panic(fmt.Sprintf("gofmt: %T is not %T", v, zero))
+		panic(fmt.Sprintf("forkmat: %T is not %T", v, zero))
 	}
 
 	return t

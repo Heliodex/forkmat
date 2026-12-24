@@ -1,20 +1,20 @@
-# gofmt, out of the Go tree
+# forkmat: gofmt, forked out of the Go tree
 
-A working copy of Go's formatter, `cmd/gofmt`, taken from the **go1.28rc1** release tag and made to build as a standalone module so it can be modified, instrumented and stepped through.
+forkmat is a fork of Go's formatter, `cmd/gofmt`, taken from the **go1.28rc1** release tag and made to build as a standalone module so it can be modified, instrumented and stepped through.
 
 Source: <https://pkg.go.dev/cmd/gofmt> documents the command; the code itself lives at <https://github.com/golang/go/tree/go1.28rc1/src/cmd/gofmt>.
 
 ## Layout
 
 ```
-gofmt/                 the command, verbatim from src/cmd/gofmt
-  gofmt.go             flags, walking files, concurrent processing, exit codes
+cmd/forkmat/           the command, from src/cmd/gofmt
+  forkmat.go           flags, walking files, concurrent processing, exit codes
   internal.go          parse() and format() – the actual format pipeline
   rewrite.go           -r rewrite rules (reflection-based pattern matching)
   simplify.go          -s simplifications (a[b:len(a)] -> a[b:], range, composite literals, empty decls)
   doc.go               package docs / usage text
   testdata/            .input/.golden pairs used by the tests
-go/printer/            src/go/printer – the layout engine, and gofmt builds against it
+go/printer/            src/go/printer – the layout engine, and forkmat builds against it
   printer.go           Config/Mode, output buffering, whitespace, comments glue
   nodes.go             per-node layout: decls, stmts, exprs, struct tags, number normalisation
   comment.go           comment placement and reflow
@@ -25,17 +25,18 @@ internal/{cfg,goarch,platform,testenv}/   std internals, needed by long_test.go
 internal/telemetry/counter/               no-op stand-in for cmd/internal/telemetry/counter
 ```
 
-`gofmt` imports `forkmat/go/printer`, so edits to `go/printer` take effect on the next build. Everything else is still the standard library (`go/ast`, `go/token`, `go/parser`, `go/scanner`, `text/tabwriter`), so the vendored copy sits on top of the same AST you already have. To go back to the standard printer, change the three `forkmat/go/printer` imports in `gofmt/` back to `go/printer`.
+`cmd/forkmat` imports `forkmat/go/printer`, so edits to `go/printer` take effect on the next build. Everything else is still the standard library (`go/ast`, `go/token`, `go/parser`, `go/scanner`, `text/tabwriter`), so the vendored copy sits on top of the same AST you already have. To go back to the standard printer, change the three `forkmat/go/printer` imports in `cmd/forkmat/` back to `go/printer`.
 
 ## Build, run, test
 
 ```sh
-go build -o gofmt-bin ./gofmt
-./gofmt-bin -l -w .        # list then rewrite
-./gofmt-bin -d file.go     # unified diff, like diff -u
-./gofmt-bin -s -w .        # with simplifications
-./gofmt-bin -r 'a[b:len(a)] -> a[b:]' file.go   # experimental rewrite
-go test ./gofmt            # upstream tests + golden files
+go install ./cmd/forkmat   # install forkmat into GOBIN
+go build ./cmd/forkmat     # or build ./forkmat here
+forkmat -l -w .            # list then rewrite
+forkmat -d file.go         # unified diff, like diff -u
+forkmat -s -w .            # with simplifications
+forkmat -r 'a[b:len(a)] -> a[b:]' file.go   # experimental rewrite
+go test ./cmd/forkmat      # upstream tests + golden files
 ```
 
 `cmd/gofmt` is byte-identical between go1.27.4 and go1.28rc1. The go1.28 changes to `src/go/printer` are merged into `go/printer`:
@@ -46,7 +47,7 @@ go test ./gofmt            # upstream tests + golden files
 
 The parser for omitted types and the end of smart quotes in doc comments come from the standard library, so they apply when built with go1.28.
 
-`gofmt -all` enables `-strict`, `-modernise`, `-vetfix`, `-inline`, `-composite`, `-constants`, `-unused`, `-unconvert`, `-flatten`, `-namedresults`, `-wsl`, `-testnames`, `-mergecases` and `-omitcases` together. Each of them is described below.
+`forkmat -all` enables `-strict`, `-modernise`, `-vetfix`, `-inline`, `-composite`, `-constants`, `-unused`, `-unconvert`, `-flatten`, `-namedresults`, `-wsl`, `-testnames`, `-mergecases` and `-omitcases` together. Each of them is described below.
 
 ## Local changes
 
@@ -99,8 +100,8 @@ Files touched:
 | --- | --- |
 | `go/printer/printer.go` | `writeCommentPrefix` always writes a blank, never a tab; the `noCommentAlign` state that used to gate this is gone |
 | `go/printer/nodes.go` | `fieldList` separates struct fields by a blank; `valueSpec` does the same for `const`/`var` specs, and `keepTypeColumn` (64 lines) plus `keepType`/`extraTabs` are deleted; `exprList` prints `key: value` with a blank; `spec` drops the TypeSpec column; `funcDecl` passes a blank before the body |
-| `gofmt/*.go`, `go/printer/*.go` | mechanically reformatted by the new binary, so the tree stays self-consistent |
-| `gofmt/testdata/*.golden`, `go/printer/testdata/*.golden`, `*.x`, `*.raw`, `*.norm` | regenerated (`go test ./go/printer -run TestFiles -update`, same for `gofmt`); three hardcoded `\t` expectations in `printer_test.go` updated |
+| `cmd/forkmat/*.go`, `go/printer/*.go` | mechanically reformatted by the new binary, so the tree stays self-consistent |
+| `cmd/forkmat/testdata/*.golden`, `go/printer/testdata/*.golden`, `*.x`, `*.raw`, `*.norm` | regenerated (`go test ./go/printer -run TestFiles -update`, same for `cmd/forkmat`); three hardcoded `\t` expectations in `printer_test.go` updated |
 
 Nothing is padded into a column now. `text/tabwriter` still runs – it is what implements `TabIndent` indentation and the `UseSpaces`/`RawFormat` modes – but the printer emits no `vtab` separators and no bare tabs between tokens any more. The one way to still get a column is a literal tab inside a comment: the printer preserves comment text verbatim, so the tabwriter sees it as a cell. One-line structs such as `struct{ A int }` are unchanged, since they were never column-aligned.
 
@@ -112,7 +113,7 @@ Imaginary literals are deliberately left alone: the grammar is `imaginary_lit = 
 
 This lives in `normalizedNumber` (`go/printer/nodes.go`), i.e. it applies when the `normalizeNumbers` mode bit is set – always true for gofmt and `go/format`.
 
-Revert with `git diff`-level surgery on those hunks, or by pointing `gofmt/` back at the standard `go/printer` (see above) – the goldens then need regenerating as well.
+Revert with `git diff`-level surgery on those hunks, or by pointing `cmd/forkmat/` back at the standard `go/printer` (see above) – the goldens then need regenerating as well.
 
 ### Function bodies are never one line
 
@@ -144,9 +145,9 @@ That covers callbacks too: `sort.Slice(s, func(i, j int) bool { return s[i] < s[
 
 ### `-strict`: lay code out from the AST
 
-`gofmt -strict` ignores the source's line breaks wherever the AST alone can decide the layout. It is off by default; the default output is unchanged. The rules are documented in `go/printer/strict.go`, and the mode is `printer.StrictLayout`.
+`forkmat -strict` ignores the source's line breaks wherever the AST alone can decide the layout. It is off by default; the default output is unchanged. The rules are documented in `go/printer/strict.go`, and the mode is `printer.StrictLayout`.
 
-`-strict` also reorders declarations, in `gofmt/reorder.go`, so that each one comes after the declarations it refers to, and otherwise in alphabetical order. In `a` calling `b`, `b` is printed above `a`. Each of these kinds of run is sorted:
+`-strict` also reorders declarations, in `cmd/forkmat/reorder.go`, so that each one comes after the declarations it refers to, and otherwise in alphabetical order. In `a` calling `b`, `b` is printed above `a`. Each of these kinds of run is sorted:
 
 - consecutive plain functions, and consecutive methods, which are sorted by receiver type and then by name. A method that calls another method by name comes after it;
 - consecutive `const`, `var` and `type` declarations. Each spec is rewritten as a single declaration, and the printer joins them into blocks. A `var` whose value calls a function or receives from a channel keeps its order within a run, because Go runs such initialisers in declaration order and a move would change the order of their effects. Conversions to predeclared types, `make` and `new` are not calls for this purpose. A `const` group whose specs take values from their position (a spec without a value, or `iota`) keeps its order;
@@ -183,7 +184,7 @@ func c() int {
 }
 ```
 
-Methods, `init` functions and body-less functions are sorted only with other functions of the same kind, and a run of any one kind ends at a declaration of another kind. A reference is a use of the package-level name, including a function passed as a value, or a constant used in another constant. Local names that shadow a package-level one, selectors (`x.f`), struct-literal keys and labels are not references, except that a method call by name counts as a dependency. Without type information, a name shared by two statements is taken as a dependency, which keeps them in order rather than risking a change in meaning. This runs on the source text before printing, so it is applied by `gofmt`, not by `go/format`.
+Methods, `init` functions and body-less functions are sorted only with other functions of the same kind, and a run of any one kind ends at a declaration of another kind. A reference is a use of the package-level name, including a function passed as a value, or a constant used in another constant. Local names that shadow a package-level one, selectors (`x.f`), struct-literal keys and labels are not references, except that a method call by name counts as a dependency. Without type information, a name shared by two statements is taken as a dependency, which keeps them in order rather than risking a change in meaning. This runs on the source text before printing, so it is applied by `forkmat`, not by `go/format`.
 
 Before, with standard gofmt:
 
@@ -198,7 +199,7 @@ func foo() {
 }
 ```
 
-After, with `gofmt -strict`:
+After, with `forkmat -strict`:
 
 ```go
 func foo() {
@@ -214,7 +215,7 @@ The rules:
 - Binary expressions and selector chains are never broken.
 - Consecutive named struct fields and parameters of the same type share one type: `x int, y int` prints as `x, y int`, and `struct{ x int; y int }` as a struct over three lines holding `x, y int`. A field's type is omitted when the field after it has the same type, and a trailing comment on the first field stays on its line between the names: `start, // comment` followed by `end token.Pos`, and a trailing comment on the second field stays on its line. Fields with a tag, or a doc comment on the second field, are not merged. Interface methods are never merged. The same applies to `var` specs in a group.
 - A map literal whose keys are all string literals is sorted alphabetically by key, and one whose keys are all number literals numerically (a minus sign is allowed). A map with an `any` key, whose keys are literals of several basic types (`nil`, `true`, `false`, numbers, strings), is grouped by kind in that order, and sorted within each kind the same way. Identifier keys, such as constants, come after the literal keys and are sorted by name, in a literal that has at least one literal key. A literal with only identifier keys may be a struct, so it is left to the rule below.
-- The keys of a struct literal are put in the order of the struct's declaration (`gofmt/structorder.go`). The type is found from the literal itself (an anonymous struct), from the file, from the other files of its package, or from an imported package, by its qualifier or through a dot import. A literal whose type cannot be found, is generic, or is not a struct keeps its order. A literal is reordered only if each key is a field, no key repeats, it has no comment inside, and no value calls a function or receives from a channel.
+- The keys of a struct literal are put in the order of the struct's declaration (`cmd/forkmat/structorder.go`). The type is found from the literal itself (an anonymous struct), from the file, from the other files of its package, or from an imported package, by its qualifier or through a dot import. A literal whose type cannot be found, is generic, or is not a struct keeps its order. A literal is reordered only if each key is a field, no key repeats, it has no comment inside, and no value calls a function or receives from a channel.
 - A `type (...)`, `const (...)` or `var (...)` group that holds one declaration is printed as that declaration, without parentheses, unless a comment lies inside them.
 - An index loop `for i := 0; i < n; i++` is written `for i := range n` when the
   body changes neither `i` nor `n`. A bound `len(x)` of a slice or an array is
@@ -228,18 +229,18 @@ The rules:
   name) keeps the `:=`.
 - `interface{}` is written `any`, unless the file declares its own `any` at
   package level.
-- `new(T)` is written `&T{}` when `T` is a struct type, since a composite literal reads as the value it builds and can set fields by name. `new` stays for other types, such as `new(int)`, and in the header of an `if`, `for` or `switch`, where the literal would not parse. The type checker decides whether `new` is the builtin and whether `T` is a struct, so a shadowed `new` is left alone (`gofmt/newlit.go`).
+- `new(T)` is written `&T{}` when `T` is a struct type, since a composite literal reads as the value it builds and can set fields by name. `new` stays for other types, such as `new(int)`, and in the header of an `if`, `for` or `switch`, where the literal would not parse. The type checker decides whether `new` is the builtin and whether `T` is a struct, so a shadowed `new` is left alone (`cmd/forkmat/newlit.go`).
 - `x = x + 1` and `x = x - 1` are written `x++` and `x--`, when `x` is an identifier and the other operand is the integer literal `1`. This includes the post statement of a `for` loop.
-- The `default` clause of every switch and type switch goes last, since it runs only when no other clause matches, wherever it is written. It stays where it is when it ends in `fallthrough`, or when the clause before it does, since that clause would then fall into a different clause (`defaultLast` in `gofmt/switchorder.go`). A comment between clauses also keeps it in place.
+- The `default` clause of every switch and type switch goes last, since it runs only when no other clause matches, wherever it is written. It stays where it is when it ends in `fallthrough`, or when the clause before it does, since that clause would then fall into a different clause (`defaultLast` in `cmd/forkmat/switchorder.go`). A comment between clauses also keeps it in place.
 - The clauses of a type switch are sorted alphabetically by their types, when every type is concrete: a pointer, slice, map, array, channel, function or struct type, a predeclared type other than an interface, or a named type whose declaration is not an interface. Interfaces may overlap, so a type switch with one is left alone. The clause bodies need not return: a type switch cannot fall through, and a `break` leaves the switch whichever clause it is in.
-- The clauses of a switch whose cases are constants are put in the order those constants are declared in, typically an `iota` block (`gofmt/switchorder.go`). The constants may be declared in the package of the file, in its other files, or in an imported package: a switch over `token.Token` is ordered by the declarations in `go/token`. The switch is left alone unless:
+- The clauses of a switch whose cases are constants are put in the order those constants are declared in, typically an `iota` block (`cmd/forkmat/switchorder.go`). The constants may be declared in the package of the file, in its other files, or in an imported package: a switch over `token.Token` is ordered by the declarations in `go/token`. The switch is left alone unless:
 	- every case is a package-level constant, with a value that differs from the value of every other case, since the clauses of a switch match in the order they are written, so two cases with one value would change which one runs;
 	- every case names a constant of the same package, so that all the cases can be ordered by one declaration order;
 	- no clause ends in `fallthrough`, since that would run the next clause in the source; the bodies need not return;
 	- no comment lies between clauses, or after a clause's last statement, and no comment inside a clause would be printed in another clause once the clauses are reordered.
 
   Constants of the other files of the package are ordered after the file's own by file name, then by declaration, since declaration order across files is not defined. The constants of other files and packages are numbered as the `-strict` passes leave them, so the switch order does not change between runs. A constant's value comes from its package's own declarations: one that depends on another package has no value, and keeps the switch. An imported package is found by its name, which is its explicit name, or else the last element of its path (skipping a major version such as `v2`); a package named differently is not found this way, and keeps the switch.
-- The expressions of a `case a, b, c:` clause are sorted (`gofmt/caseorder.go`). In a type switch the types are sorted alphabetically, as the clauses of a type switch are, and need not be concrete: any one of them matches, so their order cannot change which clause runs. In another switch the expressions are sorted as the keys of a map literal are: `nil`, booleans, numbers (a character literal counts as its code point), strings, and then names, each kind by value. A clause with an expression that is not a literal of a basic type or a name, such as a call, keeps its order, since the expressions of a clause are evaluated in order, and so does a clause with a comment inside its list. This runs after `-mergecases`, so merged lists are sorted too.
+- The expressions of a `case a, b, c:` clause are sorted (`cmd/forkmat/caseorder.go`). In a type switch the types are sorted alphabetically, as the clauses of a type switch are, and need not be concrete: any one of them matches, so their order cannot change which clause runs. In another switch the expressions are sorted as the keys of a map literal are: `nil`, booleans, numbers (a character literal counts as its code point), strings, and then names, each kind by value. A clause with an expression that is not a literal of a basic type or a name, such as a call, keeps its order, since the expressions of a clause are evaluated in order, and so does a clause with a comment inside its list. This runs after `-mergecases`, so merged lists are sorted too.
 - Struct and interface bodies with members are always multi-line, even with a single simple field or method. An empty body stays `struct{}`.
 - Statements are one per line. A blank line goes before and after a block statement (`if`, `for`, `range`, `switch`, `select`, a bare block), a `return`, and a grouped `var` declaration, but not next to a call statement. The exception is an `if` whose condition uses a name that the statement before it declares with `:=` or `var`: the two stay together, as in `err := f()` followed by `if err != nil {`.
 - An `:=` declaration directly before an `if`, `for` or `switch` statement moves into the statement's header when every name it declares is used only inside that statement: `m := a * 2` followed by `if m > 3 {` becomes `if m := a * 2; m > 3 {`, and `x := g()` followed by `for x < 4 {` becomes `for x := g(); x < 4; {`. The statement must have no init statement of its own, and no comment may lie between the two. A name that is used anywhere else in the block keeps the declaration where it is. A value holding a composite literal of a named type outside brackets keeps it too, since the header would not parse, and so does a declaration followed by a bare `return`, which would otherwise return a shadowed named result. A `:=` that declares a parameter or named result of the function, at the top level of its body, assigns that variable rather than declaring a new one, so it keeps its place too. Calls, assignments (`=`, `:=`, `op=`, `++`, `--`), `const` declarations and `var` declarations form runs: a blank line goes between two adjacent statements of different kinds, and none within a run. A run of `go` or `defer` statements is set off by blank lines from the statements around it, but its members are not separated from each other.
@@ -260,28 +261,28 @@ Adjacent `var` declarations, at package level or in a block, are joined into one
 What still follows the source:
 
 - Comments, and the blank lines around them. A comment is kept on the line the source put it on. The exception is a block's first and last items: a comment right after `{` or right before `}` takes no blank line, and nor does a closing `}` after a comment. The same holds for a comment right after the `(` of a `var`, `const`, `type` or `import` group.
-- Blank lines between import groups. `gofmt` sorts within each group, and the groups come from those blank lines, so they are kept.
+- Blank lines between import groups. forkmat sorts within each group, and the groups come from those blank lines, so they are kept.
 - Lines with several statements in the source (`a; b`) are split, and a trailing comment may move to a different node as a result.
 
 Not done yet: breaking long lines to a column width, redundant parentheses, and normalising string escapes.
 
 ### Generated files
 
-The options of this fork (`-strict`, `-unconvert`, `-flatten`, `-namedresults`, `-wsl`, `-mergecases`, `-omitcases`, and the passes they enable under `-all`) leave generated files alone. A file is generated when a comment before its package clause is `// Code generated ... DO NOT EDIT.` (the Go convention, go.dev/s/generatedcode) or `// Generated by ... DO NOT EDIT!` (written by `wit-bindgen`). Such a file gets the standard formatting that gofmt applies to every file, and nothing else, so its layout stays the generator's and the next regeneration does not differ. An explicit `-r` rewrite still applies. The check is in `gofmt/generated.go`.
+The options of this fork (`-strict`, `-unconvert`, `-flatten`, `-namedresults`, `-wsl`, `-mergecases`, `-omitcases`, and the passes they enable under `-all`) leave generated files alone. A file is generated when a comment before its package clause is `// Code generated ... DO NOT EDIT.` (the Go convention, go.dev/s/generatedcode) or `// Generated by ... DO NOT EDIT!` (written by `wit-bindgen`). Such a file gets the standard formatting that gofmt applies to every file, and nothing else, so its layout stays the generator's and the next regeneration does not differ. An explicit `-r` rewrite still applies. The check is in `cmd/forkmat/generated.go`.
 
 ### Speed
 
-Under `-strict` and `-all`, a whole tree is formatted in one run, and the passes share their work through caches that are computed once per run (`gofmt/memo.go`). A file's reordered source, its parsed siblings, the constants and types of each package directory, and the packages that files import are each computed by whichever file asks first; the others wait for that one result, not for every other file. Dependency packages are loaded from source in parallel, a file waiting only for the packages it imports (`gofmt/importer.go`). A `-unconvert` type check runs only for a file with a call that could be a conversion.
+Under `-strict` and `-all`, a whole tree is formatted in one run, and the passes share their work through caches that are computed once per run (`cmd/forkmat/memo.go`). A file's reordered source, its parsed siblings, the constants and types of each package directory, and the packages that files import are each computed by whichever file asks first; the others wait for that one result, not for every other file. Dependency packages are loaded from source in parallel, a file waiting only for the packages it imports (`cmd/forkmat/importer.go`). A `-unconvert` type check runs only for a file with a call that could be a conversion.
 
 ### Idempotence
 
-A second run over the output of `-strict` or `-all` changes nothing. The printer's layout (a `var` written as `:=`, a zero value written as a `var`, a struct field merged with its neighbour) can change what the reorder passes would sort, so after the output is produced, its reorder passes are run on it; a file they still change is formatted again, up to three times (`maxStrictRounds`, `gofmt/reorder.go`). The printer measures a declaration without its doc comment, and gives a `var` spec made from a `:=` statement the trailing comment that statement had, so both forms of a declaration lay out the same.
+A second run over the output of `-strict` or `-all` changes nothing. The printer's layout (a `var` written as `:=`, a zero value written as a `var`, a struct field merged with its neighbour) can change what the reorder passes would sort, so after the output is produced, its reorder passes are run on it; a file they still change is formatted again, up to three times (`maxStrictRounds`, `cmd/forkmat/reorder.go`). The printer measures a declaration without its doc comment, and gives a `var` spec made from a `:=` statement the trailing comment that statement had, so both forms of a declaration lay out the same.
 
 A range over an integer is written only in a module of go 1.22 or later, and only for an index that the body refers to by its object, so a field named like the index does not keep it.
 
 ### `-unconvert`: remove redundant conversions
 
-`gofmt -unconvert` removes a conversion `T(x)` when `x` already has the type `T`, so `string(string(s))` prints as `s` and `MyInt(m)` as `m` when `m` is a `MyInt`. This is the first check that uses type information: the file is type-checked on its own (`go/types`, with the source importer), and a name that cannot be resolved from the file has no type, so a conversion of it is kept.
+`forkmat -unconvert` removes a conversion `T(x)` when `x` already has the type `T`, so `string(string(s))` prints as `s` and `MyInt(m)` as `m` when `m` is a `MyInt`. This is the first check that uses type information: the file is type-checked on its own (`go/types`, with the source importer), and a name that cannot be resolved from the file has no type, so a conversion of it is kept.
 
 A conversion is kept when:
 
@@ -295,7 +296,7 @@ It is off by default, and runs on complete files only. Type-checking a file load
 
 ### `-flatten`: move a final else or default out
 
-`gofmt -flatten` moves the final branch of an `if`/`else` chain, or the `default` clause of a `switch` or type switch, to after the statement, when every other branch ends in a `return`:
+`forkmat -flatten` moves the final branch of an `if`/`else` chain, or the `default` clause of a `switch` or type switch, to after the statement, when every other branch ends in a `return`:
 
 ```go
 if x {                          if x {
@@ -310,7 +311,7 @@ The statement must be the last one in its block. The move is skipped when it wou
 
 ### `-namedresults`: return zero variables as named results
 
-`gofmt -namedresults` makes the variables that a function returns its named results, when they are declared at the top of its body with `var` and no value:
+`forkmat -namedresults` makes the variables that a function returns its named results, when they are declared at the top of its body with `var` and no value:
 
 ```go
 func compatDoc(t *testing.T, body string) map[string]any {                  func compatDoc(t *testing.T, body string) (doc map[string]any) {
@@ -326,7 +327,7 @@ The function must have unnamed results and one `return` statement, which is its 
 
 ### `-testnames`: name test parameters t, b and tb
 
-`gofmt -testnames` renames a parameter of type `*testing.T` to `t`, of type `*testing.B` to `b`, and of type `testing.TB` to `tb`, which is the convention that the thelper linter checks:
+`forkmat -testnames` renames a parameter of type `*testing.T` to `t`, of type `*testing.B` to `b`, and of type `testing.TB` to `tb`, which is the convention that the thelper linter checks:
 
 ```go
 func helper(tt *testing.T, x testing.TB) {        func helper(t *testing.T, tb testing.TB) {
@@ -339,7 +340,7 @@ A parameter is renamed only when the new name is not used anywhere in its functi
 
 ### `-wsl`: lay out blank lines for the wsl linter
 
-`gofmt -wsl` sets the blank lines of `-strict` so that the [wsl](https://github.com/bombsimon/wsl) linter, version 5 (`wsl_v5` in golangci-lint), reports nothing. Its rules say which statements may be cuddled, that is, written with no blank line between them: an assignment may be followed by an `if` that uses it, and an `if err != nil` check must follow the assignment of `err` with no blank line between. Other statements need a blank line before them.
+`forkmat -wsl` sets the blank lines of `-strict` so that the [wsl](https://github.com/bombsimon/wsl) linter, version 5 (`wsl_v5` in golangci-lint), reports nothing. Its rules say which statements may be cuddled, that is, written with no blank line between them: an assignment may be followed by an `if` that uses it, and an `if err != nil` check must follow the assignment of `err` with no blank line between. Other statements need a blank line before them.
 
 `-wsl` implies `-strict`. It prints the file, runs the wsl analyzer on the output, and sets the blank line before each statement that wsl reports, then prints again. This repeats until wsl reports nothing, or until the layout stops changing (at most eight rounds). The analyzer is the library's own, so its rules follow the version pinned in `go.mod`. It uses wsl's default checks, which is what golangci-lint runs when `.golangci.yml` sets no `wsl_v5` options.
 
@@ -347,13 +348,13 @@ Statements are matched by their order in the output, since the strict printer ma
 
 ### `-mergecases`: merge adjacent cases with the same body
 
-`gofmt -mergecases` joins two adjacent `case` clauses of a switch when their bodies are the same, so `case 1: f()` and `case 2: f()` become `case 1, 2: f()`. A type switch clause only merges when its body does not use the variable the switch binds, since in a clause with several types that variable has the type of the switch's operand. Clauses that are not adjacent, a `default` clause, a body that ends in `fallthrough`, and clauses with a comment are left alone. The case expressions are evaluated in order, so merging across another clause could change which of them run.
+`forkmat -mergecases` joins two adjacent `case` clauses of a switch when their bodies are the same, so `case 1: f()` and `case 2: f()` become `case 1, 2: f()`. A type switch clause only merges when its body does not use the variable the switch binds, since in a clause with several types that variable has the type of the switch's operand. Clauses that are not adjacent, a `default` clause, a body that ends in `fallthrough`, and clauses with a comment are left alone. The case expressions are evaluated in order, so merging across another clause could change which of them run.
 
 Under `-strict` the merged list is laid out on one line. Without it, the printer keeps the source's line breaks inside a case list, so the merged list may be split over lines.
 
 ### `-omitcases`: drop a case that repeats the code after its switch
 
-`gofmt -omitcases` removes a `case` clause whose body is exactly the code that follows the switch in the same block, when that body ends in a `return`:
+`forkmat -omitcases` removes a `case` clause whose body is exactly the code that follows the switch in the same block, when that body ends in a `return`:
 
 ```go
 switch x {                    switch x {
@@ -367,7 +368,7 @@ The removal is made only when it cannot change which code runs. A value that the
 
 ### `-modernise`: apply the modernize analyzers
 
-`gofmt -modernise` applies the fixes of the analyzers in `golang.org/x/tools/go/analysis/passes/modernize`, the suite that `go fix` runs: `interface{}` becomes `any`, a counting loop becomes a range over an int, a search loop becomes `slices.Contains`, and so on, with the import each fix needs added. The analyzers run over the package of the file, checked with `go/types` from the other files of its directory as they are on disk, so a type declared in a sibling file is known to them. Only the fixes that edit the file itself are applied. Their fixes are applied to the source text, which is then parsed again and checked again, since one fix can expose another. Fixes that overlap wait for the next round (`modernise.go`).
+`forkmat -modernise` applies the fixes of the analyzers in `golang.org/x/tools/go/analysis/passes/modernize`, the suite that `go fix` runs: `interface{}` becomes `any`, a counting loop becomes a range over an int, a search loop becomes `slices.Contains`, and so on, with the import each fix needs added. The analyzers run over the package of the file, checked with `go/types` from the other files of its directory as they are on disk, so a type declared in a sibling file is known to them. Only the fixes that edit the file itself are applied. Their fixes are applied to the source text, which is then parsed again and checked again, since one fix can expose another. Fixes that overlap wait for the next round (`modernise.go`).
 
 The fixes are held to the Go version of the module that governs the file, from its go.mod, so `any` is only written where the module is go 1.18 or later. A file outside any module is left alone. A file read from standard input gets no fixes, and neither does a file whose package cannot be taken as a whole, such as one that uses cgo or whose directory does not build as one package, or a file that its build constraints exclude from the package.
 
@@ -375,13 +376,13 @@ It is off by default, and runs on complete files only, not on fragments or gener
 
 ### `-vetfix`: apply the fixes of four vet analyzers
 
-`gofmt -vetfix` applies the fixes of the analyzers `assign`, `hostport`, `timeformat` and `unreachable` from `golang.org/x/tools/go/analysis/passes`. `assign` removes a self-assignment such as `x = x`. `hostport` turns `net.Dial("tcp", fmt.Sprintf("%s:%d", host, port))` into `net.JoinHostPort`. `timeformat` corrects a time layout such as `2006-02-01` to `2006-01-02`. `unreachable` removes code that follows a `return` or `panic`.
+`forkmat -vetfix` applies the fixes of the analyzers `assign`, `hostport`, `timeformat` and `unreachable` from `golang.org/x/tools/go/analysis/passes`. `assign` removes a self-assignment such as `x = x`. `hostport` turns `net.Dial("tcp", fmt.Sprintf("%s:%d", host, port))` into `net.JoinHostPort`. `timeformat` corrects a time layout such as `2006-02-01` to `2006-01-02`. `unreachable` removes code that follows a `return` or `panic`.
 
 It runs through the same fix runner as `-modernise`, under the same Go version gate. `-all` enables it.
 
 ### `-unused`: remove local variables that are never referenced
 
-`gofmt -unused` removes a local variable that is declared but never referenced, such as one left behind when the code that read it was deleted:
+`forkmat -unused` removes a local variable that is declared but never referenced, such as one left behind when the code that read it was deleted:
 
 ```go
 func f() {
@@ -410,15 +411,15 @@ The pass needs the object links the parser writes, so it parses the file without
 
 ### `-inline` and `-composite`: fixes for specific code
 
-`gofmt -inline` applies the fixes of the `inline` analyzer, which replaces a call to a function marked `//go:fix inline` with the function's body, as `go fix` does. Because it works from the directive, it only changes code that carries one.
+`forkmat -inline` applies the fixes of the `inline` analyzer, which replaces a call to a function marked `//go:fix inline` with the function's body, as `go fix` does. Because it works from the directive, it only changes code that carries one.
 
-`gofmt -composite` applies the fixes of the `composite` analyzer, which adds field names to an unkeyed literal of an imported struct type, such as `&url.URL{"https", …}`. The analyzer leaves alone a short list of frozen stdlib types, such as `image.Point`, where unkeyed literals are safe.
+`forkmat -composite` applies the fixes of the `composite` analyzer, which adds field names to an unkeyed literal of an imported struct type, such as `&url.URL{"https", …}`. The analyzer leaves alone a short list of frozen stdlib types, such as `image.Point`, where unkeyed literals are safe.
 
 Both run through the same fix runner as `-modernise`, and `-all` enables both. Each can also be turned on alone.
 
 ### `-imports`: remove unused imports
 
-`gofmt` removes an import that the file does not use, on by default. An import is unused when nothing in the file selects from its name, so `"os"` goes when `os.Exit` appears nowhere. A named import goes when its name is unused, and a grouped import goes with its line, or with its whole declaration when the group empties. Blank and dot imports are kept, since they are used by their side effects or by their names.
+forkmat removes an import that the file does not use, on by default. An import is unused when nothing in the file selects from its name, so `"os"` goes when `os.Exit` appears nowhere. A named import goes when its name is unused, and a grouped import goes with its line, or with its whole declaration when the group empties. Blank and dot imports are kept, since they are used by their side effects or by their names.
 
 An import without a name needs its package's name, which the package supplies, so it is only removed when the package can be imported. An import that cannot be resolved, such as one from a module that is not present, is kept. An import that shares its line with other code is kept too, so that no code is lost with it.
 
@@ -426,7 +427,7 @@ The pass runs after the other fixes, since a fix such as `-modernise` can leave 
 
 ### `-constants`: declare unchanging variables with const
 
-`gofmt -constants` declares a local variable with `const` when nothing assigns to it, takes its address, or ranges into it with `=`, and it holds a constant of a boolean, string or integer type: `x := 5` becomes `const x int = 5`, and `var s = "hi"` becomes `const s string = "hi"`. The type is written out, so the constant keeps the variable's type rather than an untyped one. A variable whose type was written keeps that type, which can be named.
+`forkmat -constants` declares a local variable with `const` when nothing assigns to it, takes its address, or ranges into it with `=`, and it holds a constant of a boolean, string or integer type: `x := 5` becomes `const x int = 5`, and `var s = "hi"` becomes `const s string = "hi"`. The type is written out, so the constant keeps the variable's type rather than an untyped one. A variable whose type was written keeps that type, which can be named.
 
 An initialiser of an `if`, `for` or `switch` statement moves out in front of the statement, so `if n := 3; n > 2 {` becomes `const n int = 3` followed by `if n > 2 {`. It only moves when no other identifier of that name in the block would clash with it. Floats are left as variables, since constant arithmetic on them is exact where the variable's is rounded, and so are package-level variables, since other files can assign them.
 
@@ -436,7 +437,7 @@ It is enabled by `-all`. The rewrite can make more variables constant, so it rep
 
 ### `-stdin-filepath`: format a buffer from an editor
 
-`gofmt -stdin-filepath PATH` reads the source from standard input and treats it as the file at `PATH`. The file on disk is not read, so an unsaved buffer is formatted as it is. The path still gives the package and module: the siblings of the file are read from disk, so the fixes that need the package (see `-modernise`) apply as they do when the file is formatted on its own. The result goes to standard output, and no paths or `-w` may be given with it.
+`forkmat -stdin-filepath PATH` reads the source from standard input and treats it as the file at `PATH`. The file on disk is not read, so an unsaved buffer is formatted as it is. The path still gives the package and module: the siblings of the file are read from disk, so the fixes that need the package (see `-modernise`) apply as they do when the file is formatted on its own. The result goes to standard output, and no paths or `-w` may be given with it.
 
 An editor that sends the buffer on standard input should pass the path this way, rather than as an argument, so that an edit that is not saved is not lost. The constants of the file are numbered from the buffer too, so a constant that is only in the buffer orders the cases of a switch like any other. For Zed, the external formatter would take `"arguments": ["-all", "-stdin-filepath", "{buffer_path}"]`.
 
@@ -450,16 +451,16 @@ Only import paths, so that code outside the Go tree can reach packages that used
 | `internal/testenv` | `forkmat/internal/testenv` |
 | `internal/cfg`, `internal/goarch`, `internal/platform` | `forkmat/internal/...` |
 | `cmd/internal/telemetry/counter` | `forkmat/internal/telemetry/counter` (no-op shim) |
-| `go/printer` (in `gofmt/`) | `forkmat/go/printer` (the vendored copy) |
+| `go/printer` (in `cmd/forkmat/`) | `forkmat/go/printer` (the vendored copy) |
 | `internal/diff` (in `go/printer/printer_test.go`) | `forkmat/internal/diff` |
 
-Nothing else is edited; the files were then run through the built gofmt itself, which only re-sorted those import blocks. `internal/diff/diff_test.go` was dropped (it needs std `internal/txtar` and does not cover gofmt).
+Nothing else is edited; the files were then run through the built formatter itself, which only re-sorted those import blocks. `internal/diff/diff_test.go` was dropped (it needs std `internal/txtar` and does not cover gofmt).
 
 ## Where the formatting actually happens
 
 The rules you are probably after are now mostly in this tree:
 
-- `go/printer` – layout: tabs vs spaces (`printer.Config`), line breaks, alignment via `text/tabwriter`, comment placement, number literal normalisation. `printerNormalizeNumbers = 1 << 30` in `gofmt.go` is a mode bit defined in `go/printer` for `go/format` and gofmt only.
+- `go/printer` – layout: tabs vs spaces (`printer.Config`), line breaks, alignment via `text/tabwriter`, comment placement, number literal normalisation. `printerNormalizeNumbers = 1 << 30` in `forkmat.go` is a mode bit defined in `go/printer` for `go/format` and gofmt only.
 
 Still in your GOROOT (`go env GOROOT`):
 
@@ -467,7 +468,7 @@ Still in your GOROOT (`go env GOROOT`):
 - `src/go/parser` – parser modes; `initParserMode()` turns on comments and skips object resolution, except for `-r` and `-unused`, which need the object links.
 - `src/go/format` – the library version of the same pipeline.
 
-The pipeline in `gofmt/internal.go`:
+The pipeline in `cmd/forkmat/internal.go`:
 
 1. `parse` – `parser.ParseFile`; fragments (`-` stdin partial code) are tried as declarations/statements/expressions in turn.
 2. `ast.SortImports` on the parsed file.
@@ -477,10 +478,10 @@ The pipeline in `gofmt/internal.go`:
 
 ## Notes for experimenting
 
-- `sequencer` in `gofmt.go` bounds concurrency and orders output by input size; handy to know before adding prints.
+- `sequencer` in `forkmat.go` bounds concurrency and orders output by input size; handy to know before adding prints.
 - `reporter` collects the first 10 distinct error lines unless `-e` is given; it also decides the exit code (2 for usage, 1 for failed files).
 - `writeFile` writes via a temp file and backs up the original; `-w` on a symlink or read-only tree can surprise you, so point it at scratch copies.
-- Golden-file tests: `gofmt/testdata/*.input` with matching `*.golden`. To probe a printing rule, add a case there and run `go test ./gofmt -run TestRewrite` or the full package.
+- Golden-file tests: `cmd/forkmat/testdata/*.input` with matching `*.golden`. To probe a printing rule, add a case there and run `go test ./cmd/forkmat -run TestRewrite` or the full package.
 - Same idea in `go/printer/testdata/`, exercised by `go test ./go/printer`; `go test ./go/printer -run TestFiles -update` rewrites the `.golden` files from current behaviour, which is the quickest way to see what a printer tweak changed.
 - The printer's knobs are `Config.Mode`: `RawFormat`, `TabIndent`, `UseSpaces`, `SourcePos`, plus the unexported `normalizeNumbers` (1 << 30) that gofmt and `go/format` pass numerically. `Config.Indent` and `Tabwidth` control the rest; gofmt uses `Tabwidth: 8`, `Indent: 0`.
 

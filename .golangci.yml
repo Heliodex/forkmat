@@ -49,7 +49,7 @@ linters:
             # The -unused pass reads the object links that the parser resolves, which go/ast deprecates in favour of go/types, so the pass needs them.
             - linters:
                   - staticcheck
-              path: gofmt/unused\.go
+              path: cmd/forkmat/unused\.go
               text: go/ast.Object
             # The table of platforms repeats each name as it is written in the Go tree, so the names are not constants to share.
             - linters:

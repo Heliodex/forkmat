@@ -226,7 +226,7 @@ func runTest(t *testing.T, in, out string) {
 			t.Errorf("WARNING: -update did not rewrite input file %s", in)
 		}
 
-		t.Errorf("(gofmt %s) != %s (see %s.gofmt)\n%s", in, out, in, diff.Diff("expected", expected, "got", got))
+		t.Errorf("(forkmat %s) != %s (see %s.gofmt)\n%s", in, out, in, diff.Diff("expected", expected, "got", got))
 
 		if err := os.WriteFile(in+".gofmt", got, 0o666); err != nil {
 			t.Error(err)
@@ -247,7 +247,7 @@ func TestRewrite(t *testing.T) {
 	}
 
 	// add larger examples
-	match = append(match, "gofmt.go", "gofmt_test.go")
+	match = append(match, "forkmat.go", "forkmat_test.go")
 
 	for _, in := range match {
 		name := filepath.Base(in)

@@ -135,7 +135,7 @@ func packageErrors(filename string, src []byte) (map[string]int, bool) {
 			}
 		},
 	}
-	_, _ = conf.Check("gofmt.invalid/"+files[0].Name.Name, fset, files, nil)
+	_, _ = conf.Check("forkmat.invalid/"+files[0].Name.Name, fset, files, nil)
 
 	return counts, true
 }

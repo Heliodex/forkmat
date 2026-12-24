@@ -1,3 +1,2 @@
 *.gofmt
-/gofmt-bin
-/gofmt/gofmt
+/forkmat

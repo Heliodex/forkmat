@@ -65,7 +65,7 @@ const (
 
 var (
 	// main operation modes
-	list = flag.Bool("l", false, "list files whose formatting differs from gofmt's")
+	list = flag.Bool("l", false, "list files whose formatting differs from forkmat's")
 	write = flag.Bool("w", false, "write result to (source) file instead of stdout")
 	rewriteRule = flag.String("r", "", "rewrite rule (e.g., 'a[b:len(a)] -> a[b:]')")
 	simplifyAST = flag.Bool("s", false, "simplify code")
@@ -93,7 +93,7 @@ var (
 	cpuprofile = flag.String("cpuprofile", "", "write cpu profile to this file")
 
 	// errors
-	errFormattingDiffers = errors.New("formatting differs from gofmt's")
+	errFormattingDiffers = errors.New("formatting differs from forkmat's")
 
 	// printerMode may gain printer.StrictLayout from the -strict flag.
 	printerMode = printer.UseSpaces | printer.TabIndent | printerNormalizeNumbers
@@ -554,7 +554,7 @@ func (s *sequencer) GetExitCode() int {
 }
 
 func usage() {
-	fmt.Fprintf(os.Stderr, "usage: gofmt [flags] [path ...]\n")
+	fmt.Fprintf(os.Stderr, "usage: forkmat [flags] [path ...]\n")
 	flag.PrintDefaults()
 }
 
@@ -582,7 +582,7 @@ func writeFile(filename string, orig, formatted []byte, perm fs.FileMode) error 
 	defer fout.Close() // for error paths
 
 	restoreFail := func(err error) {
-		fmt.Fprintf(os.Stderr, "gofmt: %s: error restoring file to original: %v; backup in %s\n", filename, err, bakname)
+		fmt.Fprintf(os.Stderr, "forkmat: %s: error restoring file to original: %v; backup in %s\n", filename, err, bakname)
 	}
 
 	n, err := fout.Write(formatted)

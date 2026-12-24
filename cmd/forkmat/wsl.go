@@ -166,7 +166,7 @@ func wslBlanks(out []byte, fset *token.FileSet, diags []wslDiag, file *ast.File,
 func wslTypes(fset *token.FileSet, filename string, file *ast.File) *types.Info {
 	files := []*ast.File{file}
 
-	if pkgFiles, ok := packageFiles(fset, filename, file, strings.HasSuffix(filename, "_test.go")); ok {
+	if pkgFiles, ok := packageFiles(filename, file, strings.HasSuffix(filename, "_test.go"), false); ok {
 		files = pkgFiles
 	}
 
@@ -227,7 +227,7 @@ func wslLayout(filename string, printFile func(map[int]bool) ([]byte, error)) ([
 			return nil, err
 		}
 
-		fset := token.NewFileSet()
+		fset := sharedFset
 
 		parsed, err := parser.ParseFile(fset, name, out, parser.ParseComments)
 		if err != nil {

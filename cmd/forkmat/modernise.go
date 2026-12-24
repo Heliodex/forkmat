@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"go/ast"
-	"go/build"
 	"go/parser"
 	"go/token"
 	"go/types"
@@ -357,42 +356,6 @@ func fixOverlaps(fix, accepted []textEdit) bool {
 	return false
 }
 
-// packageFiles parses the package of the file being fixed into fset: the file itself, as src gives it, and its siblings as they are on disk. With tests, the siblings also include the test files of the package, which declare the helpers that a test file calls. It reports false when the package cannot be taken as a whole, such as a file read from standard input, a directory that does not build as one package, or a package that uses cgo. Types declared in another file of a package are otherwise undefined, and the analyzers can then take two different types for the same one (see moderniseRun).
-func packageFiles(fset *token.FileSet, filename string, file *ast.File, tests bool) ([]*ast.File, bool) {
-	if !onDisk(filename) {
-		return nil, false
-	}
-
-	dir := filepath.Dir(filename)
-	bp, err := build.Default.ImportDir(dir, 0)
-
-	if err != nil || bp.Name != file.Name.Name || len(bp.CgoFiles) > 0 {
-		return nil, false
-	}
-
-	files := []*ast.File{file}
-	names := bp.GoFiles
-
-	if tests {
-		names = slices.Concat(bp.GoFiles, bp.TestGoFiles)
-	}
-
-	for _, name := range names {
-		if name == filepath.Base(filename) {
-			continue
-		}
-
-		f, err := parser.ParseFile(fset, filepath.Join(dir, name), nil, parser.ParseComments)
-		if err != nil {
-			return nil, false
-		}
-
-		files = append(files, f)
-	}
-
-	return files, true
-}
-
 // selectFixes returns the edits of the fixes that do not overlap an earlier fix. A fix that overlaps one is left for a later round, once the source has changed.
 func selectFixes(fixes [][]textEdit) (accepted []textEdit) {
 	for _, fix := range fixes {
@@ -406,14 +369,14 @@ func selectFixes(fixes [][]textEdit) (accepted []textEdit) {
 
 // moderniseOnce applies one round of fixes to src, and reports whether any applied. The result must still parse, or the round does not apply.
 func moderniseOnce(filename string, src []byte, goVersion string, suite []*analysis.Analyzer) ([]byte, bool) {
-	fset := token.NewFileSet()
+	fset := sharedFset
 
 	file, err := parser.ParseFile(fset, filename, src, parser.ParseComments)
 	if err != nil {
 		return src, false
 	}
 
-	files, ok := packageFiles(fset, filename, file, false)
+	files, ok := packageFiles(filename, file, false, true)
 	if !ok {
 		return src, false
 	}

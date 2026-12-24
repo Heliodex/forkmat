@@ -32,18 +32,18 @@ type (
 
 // checkOmitted type-checks src as the file at filename, with the other files of its package.
 func checkOmitted(filename, goVersion string, src []byte) (*ast.File, *types.Info, omitCheck, bool) {
+	fset := sharedFset
 	res := omitCheck{
 		errs: map[string]int{},
 		types: map[int]string{},
 	}
-	fset := token.NewFileSet()
 
 	file, err := parser.ParseFile(fset, filename, src, parser.ParseComments)
 	if err != nil {
 		return nil, nil, res, false
 	}
 
-	files, ok := packageFiles(fset, filename, file, strings.HasSuffix(filename, "_test.go"))
+	files, ok := packageFiles(filename, file, strings.HasSuffix(filename, "_test.go"), false)
 	if !ok {
 		return nil, nil, res, false
 	}

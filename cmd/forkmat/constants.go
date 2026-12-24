@@ -113,14 +113,14 @@ func conflictsIn(info *types.Info, scope ast.Node, name *ast.Ident, obj types.Ob
 
 // packageErrors returns the messages of the type errors of the package of filename, with src as the file, counted by message. It reports false when the package cannot be taken as a whole.
 func packageErrors(filename string, src []byte) (map[string]int, bool) {
-	fset := token.NewFileSet()
+	fset := sharedFset
 
 	file, err := parser.ParseFile(fset, filename, src, parser.ParseComments)
 	if err != nil {
 		return nil, false
 	}
 
-	files, ok := packageFiles(fset, filename, file, false)
+	files, ok := packageFiles(filename, file, false, false)
 	if !ok {
 		return nil, false
 	}
@@ -408,14 +408,14 @@ func constCandidates(fset *token.FileSet, file *ast.File, info *types.Info) (can
 
 // analyseConstants parses src as filename, and returns its file and candidates, checked with its package. It reports false when the package cannot be taken as a whole.
 func analyseConstants(filename string, src []byte) (*token.FileSet, *ast.File, []constCandidate, bool) {
-	fset := token.NewFileSet()
+	fset := sharedFset
 
 	file, err := parser.ParseFile(fset, filename, src, parser.ParseComments)
 	if err != nil {
 		return nil, nil, nil, false
 	}
 
-	files, ok := packageFiles(fset, filename, file, false)
+	files, ok := packageFiles(filename, file, false, false)
 	if !ok {
 		return nil, nil, nil, false
 	}

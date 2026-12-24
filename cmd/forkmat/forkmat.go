@@ -148,6 +148,15 @@ func isGoFilename(name string) bool {
 	return !strings.HasPrefix(name, ".") && strings.HasSuffix(name, ".go")
 }
 
+// minWeight is the least weight of a file in a sequencer of maxWeight. A pass that type-checks holds the whole package of its file, whatever the size of the file, so under one no more files are in flight than there are threads: by their source sizes alone, hundreds would be, each with its own copy of the package.
+func minWeight(maxWeight int64) int64 {
+	if !*strict && !*constantsFlag && !*unconvertFlag && !*omitTypesFlag && !*importsFlag && len(enabledSuite()) == 0 {
+		return 0
+	}
+
+	return maxWeight / int64(runtime.GOMAXPROCS(0))
+}
+
 // newSequencer returns a sequencer that allows concurrent tasks up to maxWeight and writes tasks' output to out and err.
 func newSequencer(maxWeight int64, out, err io.Writer) *sequencer {
 	sem := semaphore.NewWeighted(maxWeight)
@@ -769,7 +778,11 @@ func gofmtMain(s *sequencer) {
 			return
 		}
 
-		defer pprof.StopCPUProfile()
+		defer func() {
+			// the files are formatted in the background, so the profile waits for them
+			s.GetExitCode()
+			pprof.StopCPUProfile()
+		}()
 	}
 
 	initParserMode()
@@ -827,7 +840,7 @@ func gofmtMain(s *sequencer) {
 				return err
 			}
 
-			s.Add(fileWeight(path, info), func(r *reporter) error {
+			s.Add(max(fileWeight(path, info), minWeight(s.maxWeight)), func(r *reporter) error {
 				return processFile(path, info, nil, r)
 			})
 

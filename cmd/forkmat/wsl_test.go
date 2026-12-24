@@ -68,14 +68,12 @@ func TestWSLTestFileHelpers(t *testing.T) {
 		t.Errorf("want no blank line between the assignment of err and its check:\n%s\ngot:\n%s", want, out)
 	}
 
-	fset := token.NewFileSet()
-
-	file, err := parser.ParseFile(fset, name, out, parser.ParseComments)
+	file, err := parser.ParseFile(sharedFset, name, out, parser.ParseComments)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
 
-	if diags := wslDiagnostics(fset, name, file); len(diags) > 0 {
+	if diags := wslDiagnostics(sharedFset, name, file); len(diags) > 0 {
 		t.Errorf("wsl reports %d issues in:\n%s", len(diags), out)
 	}
 }

@@ -9,6 +9,38 @@ import (
 	"testing"
 )
 
+// TestFlattenKeepsHeaderNames checks that -strict does not move a declaration into a switch header when a clause that -flatten moved out after the switch still uses the name.
+func TestFlattenKeepsHeaderNames(t *testing.T) {
+	const (
+		src string = "package p\n\nfunc f(raw []byte) (int, error) {\n\tdata := raw\n\tstatus := data[0]\n\n\tswitch status {\n\tcase 1:\n\t\treturn 1, nil\n\tdefault:\n\t\treturn 0, fmt.Errorf(\"unknown %q\", status)\n\t}\n}\n"
+		want string = `package p func f(raw []byte) (int, error) { data := raw status := data[0] switch status { case 1: return 1, nil } return 0, fmt.Errorf("unknown %q", status) }`
+	)
+
+	fset := token.NewFileSet()
+
+	file, err := parser.ParseFile(fset, "x.go", src, parser.ParseComments|parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+
+	flatten(file, file.Comments)
+
+	var buf bytes.Buffer
+
+	cfg := printer.Config{
+		Mode: printer.UseSpaces | printer.TabIndent | printer.StrictLayout,
+		Tabwidth: 8,
+	}
+
+	if err := cfg.Fprint(&buf, fset, file); err != nil {
+		t.Fatalf("print: %v", err)
+	}
+
+	if got := strings.Join(strings.Fields(buf.String()), " "); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
 // flattenText returns src with its final branches moved out, printed with white space collapsed, so that layout does not matter.
 func flattenText(t *testing.T, src string) string {
 	t.Helper()
@@ -83,37 +115,5 @@ func TestFlatten(t *testing.T) {
 				t.Errorf("got:\n%s\nwant:\n%s", got, tt.want)
 			}
 		})
-	}
-}
-
-// TestFlattenKeepsHeaderNames checks that -strict does not move a declaration into a switch header when a clause that -flatten moved out after the switch still uses the name.
-func TestFlattenKeepsHeaderNames(t *testing.T) {
-	src := "package p\n\nfunc f(raw []byte) (int, error) {\n\tdata := raw\n\tstatus := data[0]\n\n\tswitch status {\n\tcase 1:\n\t\treturn 1, nil\n\tdefault:\n\t\treturn 0, fmt.Errorf(\"unknown %q\", status)\n\t}\n}\n"
-
-	fset := token.NewFileSet()
-
-	file, err := parser.ParseFile(fset, "x.go", src, parser.ParseComments|parser.SkipObjectResolution)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-
-	flatten(file, file.Comments)
-
-	var buf bytes.Buffer
-
-	cfg := printer.Config{
-		Mode: printer.UseSpaces | printer.TabIndent | printer.StrictLayout,
-		Tabwidth: 8,
-	}
-
-	if err := cfg.Fprint(&buf, fset, file); err != nil {
-		t.Fatalf("print: %v", err)
-	}
-
-	got := strings.Join(strings.Fields(buf.String()), " ")
-	want := `package p func f(raw []byte) (int, error) { data := raw status := data[0] switch status { case 1: return 1, nil } return 0, fmt.Errorf("unknown %q", status) }`
-
-	if got != want {
-		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 }

@@ -98,11 +98,18 @@ func omissions(file *ast.File, info *types.Info, fset func(token.Pos) int, keep 
 			return
 		}
 
+		typ := types.TypeString(t, nil)
+
+		// a type that could not be resolved, such as one from a failed import, looks the same whether or not it can be inferred
+		if strings.Contains(typ, types.Typ[types.Invalid].String()) {
+			return
+		}
+
 		o := omission{
 			start: fset(expr.Pos()),
 			lbrace: fset(lit.Lbrace),
 			rbrace: fset(lit.Rbrace),
-			typ: types.TypeString(t, nil),
+			typ: typ,
 		}
 
 		// a literal in the type of another, such as in an array length, goes with that type

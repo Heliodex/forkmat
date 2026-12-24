@@ -497,7 +497,13 @@ func (l layout) commentIn(from, to int) bool {
 func moduleDeps(root string) map[string]string {
 	return moduleDepDirs.get(root, func() map[string]string {
 		dirs := map[string]string{}
-		cmd := exec.CommandContext(context.Background(), "go", "list", "-e", "-deps", "-f", "{{.ImportPath}}\t{{.Dir}}", "./...")
+		// the go command of the toolchain that the standard library is read from: an older one on PATH cannot list a module that needs a newer Go
+		goCmd := filepath.Join(build.Default.GOROOT, "bin", "go")
+		if _, err := os.Stat(goCmd); err != nil {
+			goCmd = "go"
+		}
+
+		cmd := exec.CommandContext(context.Background(), goCmd, "list", "-e", "-deps", "-f", "{{.ImportPath}}\t{{.Dir}}", "./...")
 		cmd.Dir = root
 
 		// a module that cannot be listed has no dependencies found this way; go/build still works

@@ -20,6 +20,7 @@ type (
 	// omission is a composite literal whose type may be removed. The offsets are those of the source.
 	omission struct {
 		start, lbrace int // the bytes to remove: the type, and the & before it
+		rbrace int // where the literal ends
 		typ string // the type of the expression, which it must keep
 	}
 
@@ -100,6 +101,7 @@ func omissions(file *ast.File, info *types.Info, fset func(token.Pos) int, keep 
 		o := omission{
 			start: fset(expr.Pos()),
 			lbrace: fset(lit.Lbrace),
+			rbrace: fset(lit.Rbrace),
 			typ: types.TypeString(t, nil),
 		}
 
@@ -205,7 +207,10 @@ func keptOmissions(filename, goVersion string, src []byte, before omitCheck, kep
 		}
 
 		if fewer := slices.DeleteFunc(slices.Clone(list), func(o omission) bool {
-			return lost[o.start]
+			// a literal inside another lost one may only have lost its context, so it is tried again without that one
+			return lost[o.start] && !slices.ContainsFunc(all, func(outer omission) bool {
+				return lost[outer.start] && outer.start < o.start && o.start < outer.rbrace
+			})
 		}); len(fewer) < len(list) {
 			list = fewer
 			continue

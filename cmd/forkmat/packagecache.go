@@ -35,6 +35,15 @@ var (
 	listedDirs memo[string, listedDir]
 )
 
+// listDir returns the package that go/build finds in dir, listed once per run.
+func listDir(dir string) listedDir {
+	return listedDirs.get(dir, func() listedDir {
+		pkg, err := build.Default.ImportDir(dir, 0)
+
+		return {pkg, err}
+	})
+}
+
 // packageSibling returns the parsed file at path, or nil if it cannot be parsed. Without bodies, the bodies of its functions are dropped, which leaves all that checking another file needs, and much less to check. The tree is shared, so it must not be changed.
 func packageSibling(path string, bodies bool) *ast.File {
 	info, err := os.Stat(path)
@@ -74,11 +83,7 @@ func packageFiles(filename string, file *ast.File, tests, bodies bool) ([]*ast.F
 	}
 
 	dir := filepath.Dir(filename)
-	listed := listedDirs.get(dir, func() listedDir {
-		pkg, err := build.Default.ImportDir(dir, 0)
-
-		return {pkg, err}
-	})
+	listed := listDir(dir)
 	bp := listed.pkg
 
 	if listed.err != nil || bp.Name != file.Name.Name || len(bp.CgoFiles) > 0 {

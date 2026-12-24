@@ -332,6 +332,21 @@ func moduleGoVersion(filename string) string {
 	}
 }
 
+// newModeniseRun returns the run of suite over the checked files of a package, which are in sharedFset, to fix the file at filename, whose source is src.
+func newModeniseRun(filename string, src []byte, files []*ast.File, pkg *types.Package, info *types.Info, suite []*analysis.Analyzer) *moderniseRun {
+	return {
+		fset: sharedFset,
+		filename: filename,
+		src: src,
+		files: files,
+		pkg: pkg,
+		info: info,
+		suite: suite,
+		results: {},
+		facts: {},
+	}
+}
+
 // overlaps reports whether two edits from different fixes conflict: they change the same bytes, or insert at the same place.
 func overlaps(a, b textEdit) bool {
 	return a.start == b.start || bytesOverlap(a, b)
@@ -382,17 +397,7 @@ func moderniseOnce(filename string, src []byte, goVersion string, suite []*analy
 	}
 
 	pkg, info := checkModerniseFiles(fset, files, goVersion)
-	run := &moderniseRun{
-		fset: fset,
-		filename: filename,
-		src: src,
-		files: files,
-		pkg: pkg,
-		info: info,
-		suite: suite,
-		results: map[*analysis.Analyzer]analysisResult{},
-		facts: map[factKey]analysis.Fact{},
-	}
+	run := newModeniseRun(filename, src, files, pkg, info, suite)
 	edits := selectFixes(run.fixes())
 
 	if len(edits) == 0 {
@@ -412,6 +417,10 @@ func moderniseOnce(filename string, src []byte, goVersion string, suite []*analy
 func modernise(filename string, src []byte, suite []*analysis.Analyzer) []byte {
 	goVersion := moduleGoVersion(filename)
 	if goVersion == "" {
+		return src
+	}
+
+	if nothingToFix(filename, src, goVersion, suite) {
 		return src
 	}
 

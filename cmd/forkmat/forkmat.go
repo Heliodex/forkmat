@@ -81,12 +81,13 @@ var (
 	moderniseFlag = flag.Bool("modernise", false, "apply the fixes of the analyzers in golang.org/x/tools/go/analysis/passes/modernize (see modernise.go)")
 	unusedFlag = flag.Bool("unused", false, "remove local variables that are declared and never referenced (see unused.go)")
 	vetFixFlag = flag.Bool("vetfix", false, "apply the fixes of the vet analyzers assign, hostport, timeformat and unreachable (see modernise.go)")
+	omitTypesFlag = flag.Bool("omittypes", false, "remove composite literal types that go1.28 can infer from the assignment context (see omittypes.go)")
 	constantsFlag = flag.Bool("constants", false, "declare local variables that are never assigned and hold a constant with const, moving those out of if, for and switch initialisers where nothing conflicts (see constants.go)")
 	stdinFilepath = flag.String("stdin-filepath", "", "read the source from standard input, as the file at this path: its package and module are found from the path, so the fixes that need the package still apply, and the result goes to standard output. No paths may be given with it.")
 	importsFlag = flag.Bool("imports", true, "remove imports that the file does not use; -imports=false keeps them (see unusedimports.go)")
 	inlineFlag = flag.Bool("inline", false, "apply the fixes of the inline analyzer, which inlines calls to functions marked //go:fix inline (see modernise.go)")
 	compositeFlag = flag.Bool("composite", false, "apply the fixes of the composite analyzer, which keys unkeyed composite literals of imported struct types (see modernise.go)")
-	allFlag = flag.Bool("all", false, "enable -strict, -modernise, -vetfix, -inline, -composite, -constants, -unused, -unconvert, -flatten, -namedresults, -wsl, -testnames, -mergecases and -omitcases")
+	allFlag = flag.Bool("all", false, "enable -strict, -modernise, -vetfix, -inline, -composite, -constants, -unused, -unconvert, -flatten, -namedresults, -wsl, -testnames, -mergecases, -omitcases and -omittypes")
 	strict = flag.Bool("strict", false, "lay out code from the AST alone, ignoring the source's line breaks (see go/printer/strict.go)")
 
 	// debugging
@@ -662,6 +663,22 @@ func processFile(filename string, info fs.FileInfo, in io.Reader, r *reporter) e
 		}
 	}
 
+	// -omittypes works on the printed source, and a literal without its type can be laid out differently, so the output is formatted again until no more types go (see omittypes.go)
+	for range maxStrictRounds {
+		if !*omitTypesFlag || info == nil && !onDisk(filename) {
+			break
+		}
+
+		out := omitTypes(filename, res)
+		if bytes.Equal(out, res) {
+			break
+		}
+
+		if res, err = formatSource(filename, out, fragmentOk, false, r); err != nil {
+			return err
+		}
+	}
+
 	if !bytes.Equal(src, res) {
 		// formatting has changed
 		if *list {
@@ -718,6 +735,7 @@ func gofmtMain(s *sequencer) {
 		*testNamesFlag = true
 		*mergeCasesFlag = true
 		*omitCasesFlag = true
+		*omitTypesFlag = true
 	}
 
 	if *wslFlag {

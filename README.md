@@ -47,7 +47,7 @@ go test ./cmd/forkmat      # upstream tests + golden files
 
 The parser for omitted types and the end of smart quotes in doc comments come from the standard library, so they apply when built with go1.28.
 
-`forkmat -all` enables `-strict`, `-modernise`, `-vetfix`, `-inline`, `-composite`, `-constants`, `-unused`, `-unconvert`, `-flatten`, `-namedresults`, `-wsl`, `-testnames`, `-mergecases` and `-omitcases` together. Each of them is described below.
+`forkmat -all` enables `-strict`, `-modernise`, `-vetfix`, `-inline`, `-composite`, `-constants`, `-unused`, `-unconvert`, `-flatten`, `-namedresults`, `-wsl`, `-testnames`, `-mergecases`, `-omitcases` and `-omittypes` together. Each of them is described below.
 
 ## Local changes
 
@@ -365,6 +365,20 @@ return 5
 ```
 
 The removal is made only when it cannot change which code runs. A value that the clause matched would reach a later clause or the `default` clause instead, so every other clause must have the same body, or the clause must be the last one with no `default` clause. The clause's case expressions must have no side effects, since they are no longer evaluated. The body must not declare names (they would clash with the code after the switch), must not use names the switch's header declares, and must not contain a `break` that leaves the switch.
+
+### `-omittypes`: leave out composite literal types
+
+`forkmat -omittypes` removes the type of a composite literal where Go 1.28 [infers it from the assignment context](https://go.dev/ref/spec#Omitting_composite_literal_types), along with the `&` of a pointer:
+
+```go
+var p Point = Point{1, 2}                 var p Point = {1, 2}
+send(&Request{ID: id})               =>   send({ID: id})
+return Point{}, nil                       return {}, nil
+```
+
+The type checker decides: the types are removed, the package is checked again, and a removal is kept only when the literal keeps its type and no type error is added. So `p := Point{}` and `var a any = Point{}` stay as they are. A type is also kept when a comment lies in it, and under `-strict` a keyed map literal on one line keeps its type, since it would be split without it. An import left unused is removed, unless `-imports=false`, in which case nothing in the file changes.
+
+It needs a module of go 1.28 or later, and leaves generated files alone. It is enabled by `-all`.
 
 ### `-modernise`: apply the modernize analyzers
 

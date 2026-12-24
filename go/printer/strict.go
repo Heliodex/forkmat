@@ -305,12 +305,13 @@ func fieldNames(lists []*ast.FieldList) map[string]bool {
 	return names
 }
 
-// hasCompositeLit reports whether x holds a composite literal that is not enclosed in parentheses of its own.
+// hasCompositeLit reports whether x holds a composite literal with a type that is not enclosed in parentheses of its own.
 func hasCompositeLit(x ast.Expr) (found bool) {
 	ast.Inspect(x, func(n ast.Node) bool {
-		switch n.(type) {
+		switch n := n.(type) {
 		case *ast.CompositeLit:
-			found = true
+			// an untyped literal that starts a control clause is parenthesized again by expr0cc, so it doesn't count
+			found = found || n.Type != nil
 		case *ast.ParenExpr:
 			return false
 		}
@@ -1247,7 +1248,7 @@ func (p *printer) strictImportSpecs(d *ast.GenDecl) []ast.Spec {
 	return specs
 }
 
-// strictNeedsParens reports whether x, printed where an operator of precedence prec1 binds, must keep parentheses. Primary expressions never need them. Types, composite and function literals, and unary <- and ~ always keep theirs: for those, dropping the parentheses could change how the code parses. A parenthesized composite literal also keeps its parentheses wherever one appears inside, so that a control clause still parses.
+// strictNeedsParens reports whether x, printed where an operator of precedence prec1 binds, must keep parentheses. Primary expressions never need them. Types, composite and function literals, and unary <- and ~ always keep theirs: for those, dropping the parentheses could change how the code parses. A parenthesized typed composite literal also keeps its parentheses wherever one appears inside, so that a control clause still parses.
 func strictNeedsParens(x ast.Expr, prec1 int) bool {
 	if hasCompositeLit(x) {
 		return true

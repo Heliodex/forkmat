@@ -143,14 +143,44 @@ func isTypeName(x ast.Expr) bool {
 
 // normalizedNumber rewrites base prefixes and exponents of numbers to use lower-case letters (0X123 to 0x123 and 1.2E3 to 1.2e3), spells octal literals with an explicit 0o prefix (0765 to 0o765), and removes leading 0's from integer imaginary literals (0765i to 765i). It leaves hexadecimal digits alone.
 //
+// leftmostUntypedLit reports whether x, printed under StrictLayout, starts with a composite literal without a type. In a control clause, such a literal could be read as the opening brace of the block.
+func leftmostUntypedLit(x ast.Expr) bool {
+	switch x := x.(type) {
+	case *ast.CompositeLit:
+		return x.Type == nil
+	case *ast.BinaryExpr:
+		return leftmostUntypedLit(strictOperand(x.X, x.Op.Precedence()))
+	case *ast.CallExpr:
+		return leftmostUntypedLit(strictOperand(x.Fun, token.HighestPrec))
+	case *ast.IndexExpr:
+		return leftmostUntypedLit(strictOperand(x.X, token.HighestPrec))
+	case *ast.IndexListExpr:
+		return leftmostUntypedLit(strictOperand(x.X, token.HighestPrec))
+	case *ast.SelectorExpr:
+		return leftmostUntypedLit(strictOperand(x.X, token.HighestPrec))
+	case *ast.SliceExpr:
+		return leftmostUntypedLit(strictOperand(x.X, token.HighestPrec))
+	case *ast.TypeAssertExpr:
+		return leftmostUntypedLit(strictOperand(x.X, token.HighestPrec))
+	}
+
+	return false
+}
+
 // needsParens reports whether x may need parentheses to protect
 // composite literals within x from ambiguity if x is followed by a
 // block.
 // For consistency, and to simplify (source) changes from untyped to
 // typed composite literals, needsParens reports true if an untyped
 // composite literal is found even for cases where no parentheses
-// are required (e.g., in "if x == {} {}").
-func needsParens(x ast.Expr) bool {
+// are required (e.g., in "if x == {} {}"). Under strict, only the cases that
+// are required are reported: an untyped literal needs parentheses only if x
+// starts with it.
+func needsParens(x ast.Expr, strict bool) bool {
+	if strict && leftmostUntypedLit(x) {
+		return true
+	}
+
 	var (
 		need bool
 		visit func(node ast.Node) bool
@@ -169,7 +199,7 @@ func needsParens(x ast.Expr) bool {
 			// unparenthesized result cannot be a composite literal)
 			return false
 		case *ast.CompositeLit:
-			need = x.Type == nil || isTypeName(x.Type)
+			need = x.Type == nil && !strict || isTypeName(x.Type)
 
 			return false
 		case *ast.ParenExpr:
@@ -1744,9 +1774,9 @@ func (p *printer) expr0cc(x ast.Expr, depth int, cond bool) {
 	if p.exprLev < 0 {
 		// in a control clause
 		px, nx := stripParens1(x)
-		if needsParens(nx) {
-			if px != nil {
-				// parentheses exist, use them
+		if needsParens(nx, p.strict()) {
+			if px != nil && !p.strict() {
+				// parentheses exist, use them (under strict they could be dropped, so they are introduced below)
 				p.expr1(px.Pos(), px, token.LowestPrec, depth)
 			} else {
 				// no parentheses, introduce them

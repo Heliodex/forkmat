@@ -1311,10 +1311,10 @@ func TestStrictCallClosingToken(t *testing.T) {
 		want, unwant string
 	}{
 		{
-			name: "a block comment before the closing parenthesis",
+			name: "a block comment on one line before the closing parenthesis keeps the call on one line",
 			src: "package p\n\nfunc f() {\n\tg(a, b /* c */)\n}\n",
-			want: "\t\tb, /* c */\n\t)",
-			unwant: "/* c */)",
+			want: "g(a, b /* c */)",
+			unwant: "b, /* c */\n",
 		},
 		{
 			name: "a line comment before the closing parenthesis",

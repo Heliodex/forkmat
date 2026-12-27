@@ -24,7 +24,7 @@ type (
 
 // Rules for StrictLayout. The source's line breaks are never consulted, except for comments:
 //
-//   - Expression lists (call arguments, right-hand sides, parameters, results) are one line. A composite literal is one line if it fits in strictMaxSize characters and has no comments; otherwise each element is on its own line.
+//   - Expression lists (call arguments, right-hand sides, parameters, results) are one line. A composite literal is one line if it fits in strictMaxSize characters and holds no comment that must stand on a line of its own (a //-style comment, or a /*-style comment over several lines); otherwise each element is on its own line. A /*-style comment on one line breaks neither a list nor a literal.
 //   - Binary expressions and selector chains are never broken.
 //   - Struct and interface bodies are one line only when empty; otherwise each member is on its own line.
 //   - Statements are one per line. A blank line goes between two statements when one of them is a block statement (if, for, range, switch, select, or a bare block), a return, or a grouped var declaration, unless the other is a call statement. Calls, assignments, const declarations and var declarations form runs: a blank line goes between two adjacent statements of different kinds, and none within a run.
@@ -699,6 +699,49 @@ func (p *printer) commentInExcept(from, to token.Pos, except *ast.CommentGroup) 
 	return p.commentInExcepts(from, to, {except})
 }
 
+// breakingComment reports whether c must stand on a line of its own: a //-style comment, which runs to the end of its line, or a /*-style comment holding a line break. A /*-style comment on one line needs no break and can sit inside a list or literal that prints on one line.
+func breakingComment(c *ast.Comment) bool {
+	return len(c.Text) > 1 && (c.Text[1] == '/' || strings.ContainsAny(c.Text, "\n\r"))
+}
+
+// breakingCommentIn reports whether a comment starting in [from, to) must stand on a line of its own (see breakingComment).
+func (p *printer) breakingCommentIn(from, to token.Pos) bool {
+	if !from.IsValid() || !to.IsValid() || to <= from {
+		return false
+	}
+
+	cs := p.allComments
+
+	for i := sort.Search(len(cs), func(i int) bool {
+		return cs[i].Pos() >= from
+	}); i < len(cs) && cs[i].Pos() < to; i++ {
+		if slices.ContainsFunc(cs[i].List, breakingComment) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// commentLenIn returns the length of the comments starting in [from, to), with one blank for the separator before each.
+func (p *printer) commentLenIn(from, to token.Pos) (n int) {
+	if !from.IsValid() || !to.IsValid() || to <= from {
+		return 0
+	}
+
+	cs := p.allComments
+
+	for i := sort.Search(len(cs), func(i int) bool {
+		return cs[i].Pos() >= from
+	}); i < len(cs) && cs[i].Pos() < to; i++ {
+		for _, c := range cs[i].List {
+			n += len(c.Text) + 1
+		}
+	}
+
+	return
+}
+
 // strict reports whether the printer lays out code with StrictLayout.
 func (p *printer) strict() bool {
 	return p.Mode&StrictLayout != 0
@@ -937,9 +980,9 @@ func (p *printer) strictFields(list []*ast.Field) []*ast.Field {
 	return out
 }
 
-// strictFitsOneLine reports whether a composite literal is printed on one line under StrictLayout: it has no comments, and its type and elements each fit, with the whole literal within strictMaxSize. A literal that initialises fields by name (T{X: 1}) is never on one line, unless its type is a map type, whose keys are not fields.
+// strictFitsOneLine reports whether a composite literal is printed on one line under StrictLayout: it holds no comment that must stand on a line of its own, and its type and elements each fit, with the whole literal within strictMaxSize. A literal that initialises fields by name (T{X: 1}) is never on one line, unless its type is a map type, whose keys are not fields.
 func (p *printer) strictFitsOneLine(x *ast.CompositeLit) bool {
-	if x.Incomplete || p.commentBefore(p.posFor(x.Rbrace)) {
+	if x.Incomplete || p.breakingCommentIn(x.Lbrace, x.Rbrace) {
 		return false
 	}
 
@@ -947,7 +990,7 @@ func (p *printer) strictFitsOneLine(x *ast.CompositeLit) bool {
 		return false
 	}
 
-	size := 2 // the braces
+	size := 2 + p.commentLenIn(x.Lbrace, x.Rbrace) // the braces and any comments that fit on the line with the elements
 
 	if x.Type != nil {
 		n := p.nodeSize(x.Type, strictMaxSize)
@@ -1357,8 +1400,8 @@ func (p *printer) elemSpan(e ast.Expr) (token.Pos, token.Pos) {
 	return leftmostPos(e, token.LowestPrec), e.End()
 }
 
-// listHasComment reports whether a comment sits between the tokens of a list: after the opening token prev0 (if known), between two elements, or before the closing token next0 (if known). Comments nested inside an element do not count, since they are that element's business.
-func (p *printer) listHasComment(list []ast.Expr, prev0, next0 token.Pos) bool {
+// listHasBreakingComment reports whether a comment that must stand on a line of its own sits between the tokens of a list: after the opening token prev0 (if known), between two elements, or before the closing token next0 (if known). Comments nested inside an element do not count, since they are that element's business, and neither does a /*-style comment on one line, which fits between two elements of a one-line list.
+func (p *printer) listHasBreakingComment(list []ast.Expr, prev0, next0 token.Pos) bool {
 	// Each element is measured as it prints: a parenthesized element whose parentheses are dropped starts at its content.
 	first, _ := p.elemSpan(list[0])
 	from := first
@@ -1367,13 +1410,13 @@ func (p *printer) listHasComment(list []ast.Expr, prev0, next0 token.Pos) bool {
 		from = prev0
 	}
 
-	if p.commentIn(from, first) {
+	if p.breakingCommentIn(from, first) {
 		return true
 	}
 
 	for i := 1; i < len(list); i++ {
 		_, end := p.elemSpan(list[i-1])
-		if start, _ := p.elemSpan(list[i]); p.commentIn(end, start) {
+		if start, _ := p.elemSpan(list[i]); p.breakingCommentIn(end, start) {
 			return true
 		}
 	}
@@ -1385,12 +1428,12 @@ func (p *printer) listHasComment(list []ast.Expr, prev0, next0 token.Pos) bool {
 		to = next0
 	}
 
-	return p.commentIn(last, to)
+	return p.breakingCommentIn(last, to)
 }
 
-// strictExprList prints an expression list under StrictLayout. Without the strictBreak mode the list is printed on one line. With it, each element is printed on its own line, and a trailing comma is added if commaTerm is set. A list with a comment in it is always broken, since a line comment cannot share a line with the code after it.
+// strictExprList prints an expression list under StrictLayout. Without the strictBreak mode the list is printed on one line. With it, each element is printed on its own line, and a trailing comma is added if commaTerm is set. A list with a comment that must stand on a line of its own in it is always broken, since such a comment cannot share a line with the code after it; a /*-style comment on one line does not break it.
 func (p *printer) strictExprList(list []ast.Expr, depth int, mode exprListMode, prev0, next0 token.Pos) {
-	if p.listHasComment(list, prev0, next0) {
+	if p.listHasBreakingComment(list, prev0, next0) {
 		mode |= strictBreak
 	}
 

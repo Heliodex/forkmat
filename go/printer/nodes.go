@@ -530,7 +530,7 @@ func (p *printer) bodySize(b *ast.BlockStmt, maxSize int) int {
 	pos1 := b.Pos()
 	pos2 := b.Rbrace
 
-	if p.strict() && p.commentIn(pos1, pos2) {
+	if p.strict() && p.breakingCommentIn(pos1, pos2) {
 		// a comment inside the braces needs lines of its own
 		return maxSize + 1
 	}
@@ -1494,7 +1494,7 @@ func (p *printer) binaryExpr(pos token.Pos, x *ast.BinaryExpr, prec1, cutoff, de
 	}
 
 	// Under StrictLayout a binary expression is only broken by a comment between its operands, which ends the line. The right operand is then indented, as the layout without StrictLayout indents it.
-	if p.strict() && p.commentIn(x.X.End(), x.Y.Pos()) {
+	if p.strict() && p.breakingCommentIn(x.X.End(), x.Y.Pos()) {
 		p.print(indent)
 
 		ws = ignore

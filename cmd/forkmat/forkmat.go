@@ -389,6 +389,11 @@ func formatSource(filename string, src []byte, fragmentOk, fromDisk bool, r *rep
 		newLiterals(file, typesOf)
 	}
 
+	if *strict && rewritable {
+		// -strict writes the bool and nil identities in canonical form (see identities.go)
+		boolIdentities(file, typesOf)
+	}
+
 	if *mergeCasesFlag && rewritable {
 		mergeCases(fileSet, file)
 	}

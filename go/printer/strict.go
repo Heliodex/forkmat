@@ -30,6 +30,7 @@ type (
 //   - Statements are one per line. A blank line goes between two statements when one of them is a block statement (if, for, range, switch, select, or a bare block), a return, or a grouped var declaration, unless the other is a call statement. Calls, assignments, const declarations and var declarations form runs: a blank line goes between two adjacent statements of different kinds, and none within a run.
 //   - Top-level declarations are separated by a blank line when the token changes, when the next declaration has a doc comment, or when either declaration spans several lines (a grouped declaration, or a function with statements in its body).
 //   - A function body with statements is always multi-line.
+//   - A comment stays on its own line or trailing, as the source has it, but the blank lines around an own-line comment do not: it sits directly above the item it leads, and a blank line that sets that item off goes before the comment. Two comment groups before one item keep the blank line between them, and the blank lines before the package clause are kept.
 
 // strictMaxSize is the width, in characters, of a composite literal that may stay on one line.
 const strictMaxSize = 100

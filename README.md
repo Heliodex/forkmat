@@ -274,8 +274,8 @@ Adjacent `var` declarations, at package level or in a block, are joined into one
 
 What still follows the source:
 
-- Comments, and the blank lines around them. A comment is kept on the line the source put it on. The exception is a block's first and last items: a comment right after `{` or right before `}` takes no blank line, and nor does a closing `}` after a comment. The same holds for a comment right after the `(` of a `var`, `const`, `type` or `import` group.
-- Blank lines between import groups. forkmat sorts within each group, and the groups come from those blank lines, so they are kept.
+- Which line a comment sits on: a trailing comment stays trailing, and a comment of its own line stays on its own line, before the item the source put it before. The blank lines around it do not follow the source, though: an own-line comment sits directly above the item it leads, with no blank line between them, and the blank line that sets that item off from the one before – a block statement, a declaration of another kind, a multi-line spec, the second import group – goes before the comment instead. Two comment groups before one item keep the blank line between them, so a license comment stays apart from the documentation that follows it, and the blank lines before the package clause are kept too.
+- Blank lines between the groups of an import block that holds a comment, since such a block keeps its order and the groups come from those blank lines.
 - Lines with several statements in the source (`a; b`) are split, and a trailing comment may move to a different node as a result.
 
 Not done yet: breaking long lines to a column width.

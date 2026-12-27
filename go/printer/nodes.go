@@ -1987,11 +1987,8 @@ func (p *printer) stmtList(list []ast.Stmt, head token.Pos, nindent int, nextIsR
 
 			p.recordLine(&line)
 
-			p.stmtHead = true
-
 			p.stmt(s, nextIsRBrace && i == len(list)-1)
 
-			p.stmtHead = false
 			p.blankBefore = token.NoPos
 			prev = s
 
@@ -2467,6 +2464,9 @@ func (p *printer) genDecl(d *ast.GenDecl) {
 				}
 
 				for i, s := range specs {
+					// the blank line that sets off a spec goes before the comments that lead into it, as it does before a statement
+					p.blankBefore = token.NoPos
+
 					if i > 0 {
 						// Import groups are separated by blank lines in the source, and gofmt sorts within each group, so keep the source's blank lines here when StrictLayout is off.
 						srcLine := p.lineFor(s.Pos())
@@ -2484,7 +2484,14 @@ func (p *printer) genDecl(d *ast.GenDecl) {
 								gap = 2
 							}
 
+							if gap == 2 {
+								p.blankBefore = s.Pos()
+							}
+
 							srcLine = p.layoutLine(s.Pos(), gap)
+						} else if p.strict() && p.lineFor(specs[i-1].End())+1 < srcLine {
+							// a commented import block keeps its order and its groups: a blank line the source had before this spec goes before its leading comments instead of after them
+							p.blankBefore = s.Pos()
 						}
 
 						p.linebreak(srcLine, 1, ignore, p.linesFrom(line) > 0)
@@ -2492,6 +2499,8 @@ func (p *printer) genDecl(d *ast.GenDecl) {
 
 					p.recordLine(&line)
 					p.spec(s, n, false)
+
+					p.blankBefore = token.NoPos
 				}
 			}
 
@@ -2555,9 +2564,18 @@ func (p *printer) declList(list []ast.Decl) {
 			}
 
 			p.linebreak(p.layoutLine(d.Pos(), minBreaks), minBreaks, ignore, newSection)
+
+			// the blank line that sets off a declaration goes before the comments that lead into it, as it does before a statement
+			p.blankBefore = token.NoPos
+
+			if p.strict() && minBreaks == 2 {
+				p.blankBefore = d.Pos()
+			}
 		}
 
 		p.decl(d)
+
+		p.blankBefore = token.NoPos
 
 		prevDecl = d
 	}

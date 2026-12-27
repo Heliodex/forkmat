@@ -112,9 +112,6 @@ type (
 
 		// under StrictLayout, the line after a comment has been written, so the first line break that is still pending is already there
 		lineEnded bool
-
-		// set while the first token of a statement is printed, so that the line break after a comment before it is the layout's
-		stmtHead bool
 	}
 )
 
@@ -747,6 +744,11 @@ func (p *printer) writeCommentPrefix(pos, next token.Position, prev *ast.Comment
 			n = 1
 		}
 
+		if p.strict() && prev == nil && !p.leadsBlankStmt(pos) {
+			// under StrictLayout an own-line comment that leads the next item sits one line below the previous item, however many blank lines the source had around it: a blank line that sets the item off goes before the comment (see leadsBlankStmt below), not from the source. A second comment group before the same item keeps its source gap, so a license comment stays apart from the documentation that follows it.
+			n = 1
+		}
+
 		if prev == nil && p.leadsBlankStmt(pos) {
 			// the blank line that sets off the statement goes before its leading comment, not between the comment and the statement; the layout's newlines are dropped above, so it is restored here
 			n = max(n, 2)
@@ -1158,15 +1160,12 @@ func (p *printer) print(args ...any) {
 			panic("go/printer type")
 		}
 
-		head := p.stmtHead
-
 		// data != ""
 		next := p.pos // estimated/accurate position of next item
-		p.stmtHead = false
 		wroteNewline, droppedFF := p.flush(next, p.lastTok)
 
-		// intersperse extra newlines if present in the source and if they don't cause extra semicolons (don't do this in flush as it will cause extra newlines at the end of a file) Under StrictLayout a closing brace gets no blank lines from the source after a comment: the block's own line break is the only one. Nor does a statement, after a comment whose line end was just written, since the layout's line breaks come after it.
-		if !p.impliedSemi && (!p.strict() || data != "}" && (!head || !wroteNewline)) {
+		// intersperse extra newlines if present in the source and if they don't cause extra semicolons (don't do this in flush as it will cause extra newlines at the end of a file) Under StrictLayout a closing brace gets no blank lines from the source after a comment: the block's own line break is the only one. Nor does any other token, once flush wrote the layout's line break after a comment: exactly one line break follows a leading comment, and a blank line that sets the item off sits before the comment instead. The package clause is exempt, so a license comment that the source separates from it by a blank line does not become its documentation.
+		if !p.impliedSemi && (!p.strict() || p.lastTok == token.PACKAGE || data != "}" && !wroteNewline) {
 			n := nlimit(next.Line - p.pos.Line)
 			// don't exceed maxNewlines if we already wrote one
 			if wroteNewline && n == maxNewlines {

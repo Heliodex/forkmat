@@ -399,6 +399,11 @@ func formatSource(filename string, src []byte, fragmentOk, fromDisk bool, r *rep
 		zeroValueVars(fileSet, filename, file, typesOf)
 	}
 
+	if *strict && rewritable {
+		// -strict drops unused receiver names and renames the rest to the canonical name for their type (see receivers.go)
+		canonicalReceivers(file, typesOf)
+	}
+
 	if *compositeFlag && rewritable {
 		// -composite keys unkeyed literals of this package's struct types, which the composite analyzer does not reach (see structkey.go)
 		keyStructLiterals(file, typesOf)

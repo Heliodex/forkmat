@@ -1028,10 +1028,11 @@ func (p *printer) intersperseComments(next token.Position, tok token.Token) (wro
 	}
 
 	if last != nil {
-		// If the last comment is a /*-style comment and the next item follows on the same line but is not a comma, and not a "closing" token immediately following its corresponding "opening" token, add an extra separator unless explicitly disabled. Use a blank as separator unless we have pending linebreaks, they are not disabled, and we are outside a composite literal, in which case we want a linebreak (issue 15137). TODO(gri) This has become overly complicated. We should be able to track whether we're inside an expression or statement and use that information to decide more directly.
+		// If the last comment is a /*-style comment and the next item follows on the same line as the comment ends (not its first line, for one over several lines, which left the item glued to the closing */) but is not a comma, and not a "closing" token immediately following its corresponding "opening" token, add an extra separator unless explicitly disabled. Use a blank as separator unless we have pending linebreaks, they are not disabled, and we are outside a composite literal, in which case we want a linebreak (issue 15137). TODO(gri) This has become overly complicated. We should be able to track whether we're inside an expression or statement and use that information to decide more directly.
 		var needsLinebreak bool
 
-		if p.mode&noExtraBlank == 0 && last.Text[1] == '*' && p.lineFor(last.Pos()) == next.Line && tok != token.COMMA && (tok != token.RPAREN || p.prevOpen == token.LPAREN) && (tok != token.RBRACK || p.prevOpen == token.LBRACK) {
+		// The line the comment ends on is its first line plus the line breaks in its text: its end position's line is not usable, because SortImports remaps the positions of the specs it sorts and a comment's end can then fall on the next spec's line.
+		if p.mode&noExtraBlank == 0 && last.Text[1] == '*' && p.lineFor(last.Pos())+strings.Count(last.Text, "\n") == next.Line && tok != token.COMMA && (tok != token.RPAREN || p.prevOpen == token.LPAREN) && (tok != token.RBRACK || p.prevOpen == token.LBRACK) {
 			if p.containsLinebreak() && p.mode&noExtraLinebreak == 0 && p.level == 0 {
 				needsLinebreak = true
 			} else {

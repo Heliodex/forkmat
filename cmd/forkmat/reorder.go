@@ -2,6 +2,7 @@ package main
 
 // The reordering of -strict. It runs before printing, on the source text, in passes that each reorder one kind of thing:
 //
+//   - the specs of each import block are sorted, standard library packages first, each spec with its doc and trailing comments (see sortImportBlocks in importsort.go);
 //   - types move up, after the imports, when the names they use are types, imports, or type parameters (see hoistTypes);
 //   - consts move up after them (see hoistConsts), and vars after those, as far as they do not move above a var that stays (see hoistVars);
 //   - the const, var and type declarations of each run of consecutive ones are split into single declarations and sorted (see reorderSpecRuns);
@@ -1520,6 +1521,7 @@ func reorderSpecRuns(fset *token.FileSet, file *ast.File, src []byte) []byte {
 // nothing changed.
 func reorderSource(fset *token.FileSet, filename string, src []byte) ([]byte, *ast.File) {
 	passes := []func(*token.FileSet, *ast.File, []byte) []byte{
+		sortImportBlocks,
 		func(fset *token.FileSet, file *ast.File, src []byte) []byte {
 			external := siblingTypes(filename, file.Name.Name)
 

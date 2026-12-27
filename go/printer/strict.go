@@ -1255,7 +1255,7 @@ func stdImport(s *ast.ImportSpec) bool {
 	return !strings.Contains(first, ".")
 }
 
-// strictImportSpecs returns the specs of an import declaration in the order StrictLayout prints them: standard library packages first, then the rest, each sorted by path and then by name. A declaration with a comment inside keeps its order.
+// strictImportSpecs returns the specs of an import declaration in the order StrictLayout prints them: standard library packages first, then the rest, each sorted by path and then by name. A declaration with a comment inside keeps its order: the printer flushes comments in source order, so printing the specs in another order would strand them, which is why forkmat sorts commented blocks in the source before printing (see importsort.go in cmd/forkmat).
 func (p *printer) strictImportSpecs(d *ast.GenDecl) []ast.Spec {
 	if p.commentIn(d.Pos(), d.End()) {
 		return d.Specs

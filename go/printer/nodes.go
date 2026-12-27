@@ -2489,9 +2489,33 @@ func (p *printer) genDecl(d *ast.GenDecl) {
 							}
 
 							srcLine = p.layoutLine(s.Pos(), gap)
-						} else if p.strict() && p.lineFor(specs[i-1].End())+1 < srcLine {
-							// a commented import block keeps its order and its groups: a blank line the source had before this spec goes before its leading comments instead of after them
-							p.blankBefore = s.Pos()
+						} else if p.strict() {
+							// a commented import block keeps its order and its groups, but at the layout's distance, not the source's: whether the source had a blank line before this spec decides the gap, and the blank goes before its leading comments instead of after them. The source line itself cannot be the target, since it counts the doc comment's own line as well and would leave a blank between the comment and its spec. The gap is therefore measured to where the spec's own lines start (its doc comment, or a free comment before it), not to the spec's token.
+							gap := 1
+							start := s.Pos()
+
+							if imp := mustBe[*ast.ImportSpec](s); imp.Doc != nil {
+								start = imp.Doc.Pos()
+							}
+
+							for _, g := range p.allComments {
+								if g.Pos() >= start {
+									break
+								}
+
+								if p.lineFor(g.Pos()) > p.lineFor(specs[i-1].End()) {
+									start = g.Pos()
+
+									break
+								}
+							}
+
+							if p.lineFor(specs[i-1].End())+1 < p.lineFor(start) {
+								gap = 2
+								p.blankBefore = s.Pos()
+							}
+
+							srcLine = p.layoutLine(s.Pos(), gap)
 						}
 
 						p.linebreak(srcLine, 1, ignore, p.linesFrom(line) > 0)

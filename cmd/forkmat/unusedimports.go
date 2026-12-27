@@ -67,7 +67,7 @@ func lineEdit(src []byte, fset *token.FileSet, from, to token.Pos) (textEdit, bo
 	}, true
 }
 
-// This file implements the removal of unused imports, which -imports does on formatting, by default. A package name is used only as the base of a selector, such as fmt in fmt.Println, so an import whose name is not the base of any selector in the file is unused. An import without a name is only removed when its package can be imported, since its name comes from the package. An import that cannot be removed cleanly, because other code shares its lines, is kept.
+// This file implements the removal of unused imports, which -imports does on formatting, by default, and the dropping of an import name that merely repeats the package's own name. A package name is used only as the base of a selector, such as fmt in fmt.Println, so an import whose name is not the base of any selector in the file is unused. An import without a name is only removed when its package can be imported, since its name comes from the package. An import that cannot be removed cleanly, because other code shares its lines, is kept. A name is dropped only when the package can be imported and declares that name itself, so fmt "fmt" becomes "fmt" while bb "bytes" (whose package is named bytes) and an unresolvable import keep theirs.
 
 // selectorBases returns the names that are the base of a selector in file.
 func selectorBases(file *ast.File) map[string]bool {
@@ -174,7 +174,38 @@ func importDeleteEdits(fset *token.FileSet, file *ast.File, src []byte, unused [
 	return
 }
 
-// removeUnusedImports returns src without the imports that nothing in it uses. It returns src unchanged when there are none, or when removing them would leave a file that does not parse.
+// redundantAliasEdits returns the edits that delete the name of each import spec in file whose name merely repeats the declared name of its package (fmt "fmt" becomes "fmt"), except the specs in gone, which are being deleted whole. A spec whose package cannot be imported keeps its name, since the package's declared name is then not known.
+func redundantAliasEdits(fset *token.FileSet, file *ast.File, dir string, gone map[*ast.ImportSpec]bool) (edits []textEdit) {
+	for _, spec := range file.Imports {
+		if spec.Name == nil || gone[spec] {
+			continue
+		}
+
+		name := spec.Name.Name
+		if name == "_" || name == "." {
+			continue
+		}
+
+		importPath, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			continue
+		}
+
+		pkg, err := sharedImporter.ImportFrom(importPath, dir, 0)
+		if err != nil || pkg.Name() != name {
+			continue
+		}
+
+		edits = append(edits, textEdit{
+			start: fset.Position(spec.Name.Pos()).Offset,
+			end: fset.Position(spec.Path.Pos()).Offset,
+		})
+	}
+
+	return
+}
+
+// removeUnusedImports returns src without the imports that nothing in it uses, and without import names that repeat their package's declared name. It returns src unchanged when there are none, or when removing them would leave a file that does not parse.
 func removeUnusedImports(filename string, src []byte) []byte {
 	fset := token.NewFileSet()
 
@@ -184,11 +215,14 @@ func removeUnusedImports(filename string, src []byte) []byte {
 	}
 
 	unused := unusedImportSpecs(fset, file, filepath.Dir(filename))
-	if len(unused) == 0 {
-		return src
+	gone := make(map[*ast.ImportSpec]bool, len(unused))
+
+	for _, spec := range unused {
+		gone[spec] = true
 	}
 
 	edits := importDeleteEdits(fset, file, src, unused)
+	edits = append(edits, redundantAliasEdits(fset, file, filepath.Dir(filename), gone)...)
 	if len(edits) == 0 {
 		return src
 	}

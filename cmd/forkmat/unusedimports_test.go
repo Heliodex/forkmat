@@ -46,6 +46,21 @@ func TestRemoveUnusedImports(t *testing.T) {
 			src: "package main\n\nimport \"fmt\"\n\nfunc f() { fmt.Print() }\n",
 			want: "package main\n\nimport \"fmt\"\n\nfunc f() { fmt.Print() }\n",
 		},
+		{
+			name: "a name that repeats the package name is dropped",
+			src: "package main\n\nimport (\n\tfmt \"fmt\"\n\t\"os\"\n)\n\nfunc f() { fmt.Print(os.Args) }\n",
+			want: "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n)\n\nfunc f() { fmt.Print(os.Args) }\n",
+		},
+		{
+			name: "a name that differs from the package name is kept",
+			src: "package main\n\nimport (\n\tbb \"bytes\"\n\tbytes \"os\"\n)\n\nfunc f() { bb.Compare(nil, nil); bytes.Args }\n",
+			want: "package main\n\nimport (\n\tbb \"bytes\"\n\tbytes \"os\"\n)\n\nfunc f() { bb.Compare(nil, nil); bytes.Args }\n",
+		},
+		{
+			name: "the name of an unresolvable package is kept",
+			src: "package main\n\nimport nope \"example.com/nope\"\n\nfunc f() { nope.F() }\n",
+			want: "package main\n\nimport nope \"example.com/nope\"\n\nfunc f() { nope.F() }\n",
+		},
 	}
 
 	for _, tt := range tests {

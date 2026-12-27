@@ -448,7 +448,7 @@ forkmat removes an import that the file does not use, on by default. An import i
 
 An import without a name needs its package's name, which the package supplies, so it is only removed when the package can be imported. An import that cannot be resolved, such as one from a module that is not present, is kept. An import that shares its line with other code is kept too, so that no code is lost with it.
 
-The pass runs after the other fixes, since a fix such as `-modernise` can leave an import unused. `-imports=false` keeps unused imports.
+The same pass drops an import name that merely repeats the package's declared name, so `fmt "fmt"` becomes `"fmt"` – but only when the package can be imported and declares that name, so `bb "bytes"` keeps its name, as does an unresolvable import. The pass runs after the other fixes, since a fix such as `-modernise` can leave an import unused. `-imports=false` keeps unused imports and redundant names.
 
 ### `-constants`: declare unchanging variables with const
 

@@ -155,10 +155,10 @@ const (
 
 // The mode below is not included in printer's public API because editing code text is deemed out of scope. Because this mode is unexported, it's also possible to modify or remove it based on the evolving needs of go/format and cmd/gofmt without breaking users. See discussion in CL 240683.
 const (
-	// normalizeNumbers means to canonicalize number literal prefixes and exponents while printing.
+	// normalizeLiterals means to canonicalize literals while printing: number prefixes, digits, underscores and exponents, and the escapes of string and rune literals.
 	//
-	// This value is known in and used by go/format and cmd/gofmt. It is currently more convenient and performant for those packages to apply number normalization during printing, rather than by modifying the AST in advance.
-	normalizeNumbers Mode = 1 << 30
+	// This value is known in and used by go/format and cmd/gofmt. It is currently more convenient and performant for those packages to apply literal normalization during printing, rather than by modifying the AST in advance.
+	normalizeLiterals Mode = 1 << 30
 )
 
 var (

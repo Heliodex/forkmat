@@ -9,7 +9,7 @@ package main
 
 // From example 1 of issue 1847.
 func _() {
-	var t = (&T{1000}).Id()
+	var t = (&T{1_000}).Id()
 }
 
 // From example 2 of issue 1847.

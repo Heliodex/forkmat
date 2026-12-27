@@ -141,8 +141,6 @@ func isTypeName(x ast.Expr) bool {
 	return false
 }
 
-// normalizedNumber rewrites base prefixes and exponents of numbers to use lower-case letters (0X123 to 0x123 and 1.2E3 to 1.2e3), spells octal literals with an explicit 0o prefix (0765 to 0o765), and removes leading 0's from integer imaginary literals (0765i to 765i). It leaves hexadecimal digits alone.
-//
 // leftmostUntypedLit reports whether x, printed under StrictLayout, starts with a composite literal without a type. In a control clause, such a literal could be read as the opening brace of the block.
 func leftmostUntypedLit(x ast.Expr) bool {
 	switch x := x.(type) {
@@ -253,7 +251,46 @@ func needsParens(x ast.Expr, strict bool) bool {
 	return need
 }
 
-// normalizedNumber rewrites base prefixes and exponents of numbers to use lower-case letters (0X123 to 0x123 and 1.2E3 to 1.2e3), spells octal literals with an explicit 0o prefix (0765 to 0o765), and removes leading 0's from integer imaginary literals (0765i to 765i). It leaves hexadecimal digits alone.
+// groupDigits inserts an underscore between every size digits of digits, counted from the right.
+func groupDigits(digits string, size int) string {
+	if len(digits) <= size {
+		return digits
+	}
+
+	var grouped strings.Builder
+
+	first := len(digits) % size
+	if first == 0 {
+		first = size
+	}
+
+	grouped.WriteString(digits[:first])
+
+	for i := first; i < len(digits); i += size {
+		grouped.WriteByte('_')
+		grouped.WriteString(digits[i : i+size])
+	}
+
+	return grouped.String()
+}
+
+// canonicalExponent returns exp, already free of underscores, in canonical form: no plus sign and no leading zeros.
+func canonicalExponent(exp string) string {
+	negative := strings.HasPrefix(exp, "-")
+	digits := strings.TrimLeft(strings.TrimLeft(exp, "+-"), "0")
+
+	if digits == "" {
+		return "0"
+	}
+
+	if negative {
+		return "-" + digits
+	}
+
+	return digits
+}
+
+// normalizedNumber rewrites a number literal in canonical form. Base prefixes and hexadecimal digits are lower-case, and octal literals use the explicit 0o prefix. Underscores are removed and the integer part is regrouped from the right: three digits at a time in decimal and octal, four at a time in hexadecimal and binary. Leading zeros of the integer part are dropped in decimal literals, but kept in prefixed literals, where they can show a width such as 0b00101101. A missing integer or fraction part beside the point becomes 0, so .5 is 0.5 and 5. is 5.0. The exponent loses its plus sign and its leading zeros, underscores in the fraction and exponent are removed rather than regrouped, and a fractional part keeps its trailing zeros.
 //
 // normalizedNumber doesn't modify the ast.BasicLit value lit points to. If lit is not a number or a number in canonical format already, lit is returned as is. Otherwise a new ast.BasicLit is created.
 func normalizedNumber(lit *ast.BasicLit) *ast.BasicLit {
@@ -261,67 +298,163 @@ func normalizedNumber(lit *ast.BasicLit) *ast.BasicLit {
 		return lit // not a number - nothing to do
 	}
 
-	if len(lit.Value) < 2 {
-		return lit // only one digit (common case) - nothing to do
-	}
-
-	// len(lit.Value) >= 2
-
-	// We ignore lit.Kind because for lit.Kind == token.IMAG the literal may be an integer or floating-point value, decimal or not. Instead, just consider the literal pattern.
 	x := lit.Value
+	imag := lit.Kind == token.IMAG && strings.HasSuffix(x, "i")
 
-	switch x[:2] {
-	default:
-		// 0-prefix octal, decimal int, or float (possibly with 'i' suffix)
-		if i := strings.LastIndexByte(x, 'E'); i >= 0 {
-			x = x[:i] + "e" + x[i+1:]
-			break
-		}
-
-		// Spell octal literals with an explicit 0o prefix. Only plain integers qualify: leading zeros in an imaginary literal are decimal (imaginary_lit admits decimal_digits), so 0777i is the decimal 777i and must not become 0o777i.
-		if lit.Kind == token.INT && isLegacyOctal(x) {
-			x = "0o" + x[1:]
-			break
-		}
-
-		// remove leading 0's from integer (but not floating-point) imaginary literals
-		if x[len(x)-1] == 'i' && !strings.ContainsAny(x, ".e") {
-			x = strings.TrimLeft(x, "0_")
-
-			if x == "i" {
-				x = "0i"
-			}
-		}
-	case "0X":
-		x = "0x" + x[2:]
-
-		// possibly a hexadecimal float
-		if i := strings.LastIndexByte(x, 'P'); i >= 0 {
-			x = x[:i] + "p" + x[i+1:]
-		}
-	case "0x":
-		// possibly a hexadecimal float
-		i := strings.LastIndexByte(x, 'P')
-		if i == -1 {
-			return lit // nothing to do
-		}
-
-		x = x[:i] + "p" + x[i+1:]
-	case "0O":
-		x = "0o" + x[2:]
-	case "0o":
-		return lit // nothing to do
-	case "0B":
-		x = "0b" + x[2:]
-	case "0b":
-		return lit // nothing to do
+	if imag {
+		x = x[:len(x)-1]
 	}
 
-	return {
+	var (
+		prefix string
+		rest = x
+		group = 3
+		hex bool
+	)
+
+	switch {
+	case strings.HasPrefix(x, "0x") || strings.HasPrefix(x, "0X"):
+		prefix, rest, group, hex = "0x", x[2:], 4, true
+	case strings.HasPrefix(x, "0b") || strings.HasPrefix(x, "0B"):
+		prefix, rest, group = "0b", x[2:], 4
+	case strings.HasPrefix(x, "0o") || strings.HasPrefix(x, "0O"):
+		prefix, rest = "0o", x[2:]
+	}
+
+	mantissa := rest
+
+	var (
+		exponent string
+		marker byte
+	)
+
+	// Hexadecimal digits hold no p, and decimal digits hold no e, so the first of either letter is the exponent marker.
+	if hex {
+		if i := strings.IndexAny(rest, "pP"); i >= 0 {
+			mantissa, exponent, marker = rest[:i], rest[i+1:], 'p'
+		}
+	} else if i := strings.IndexAny(rest, "eE"); i >= 0 {
+		mantissa, exponent, marker = rest[:i], rest[i+1:], 'e'
+	}
+
+	intPart, fracPart, hasFrac := strings.Cut(mantissa, ".")
+	intPart = strings.ReplaceAll(intPart, "_", "")
+	fracPart = strings.ReplaceAll(fracPart, "_", "")
+
+	if hex {
+		intPart = strings.ToLower(intPart)
+		fracPart = strings.ToLower(fracPart)
+	}
+
+	// Spell octal literals with an explicit 0o prefix. Only plain integers qualify: leading zeros in an imaginary literal are decimal (imaginary_lit admits decimal_digits), so 0777i is the decimal 777i and must not become 0o777i.
+	if prefix == "" && !hasFrac && marker == 0 && !imag && lit.Kind == token.INT && isLegacyOctal(rest) {
+		prefix = "0o"
+		intPart = strings.ReplaceAll(rest[1:], "_", "")
+	} else if prefix == "" {
+		intPart = strings.TrimLeft(intPart, "0")
+
+		if intPart == "" {
+			intPart = "0"
+		}
+	}
+
+	if intPart == "" {
+		intPart = "0"
+	}
+
+	if hasFrac && fracPart == "" {
+		fracPart = "0"
+	}
+
+	var value strings.Builder
+
+	value.WriteString(prefix)
+	value.WriteString(groupDigits(intPart, group))
+
+	if hasFrac {
+		value.WriteByte('.')
+		value.WriteString(fracPart)
+	}
+
+	if marker != 0 {
+		value.WriteByte(marker)
+		value.WriteString(canonicalExponent(strings.ReplaceAll(exponent, "_", "")))
+	}
+
+	if imag {
+		value.WriteByte('i')
+	}
+
+	if rendered := value.String(); rendered != lit.Value {
+		return &ast.BasicLit{
+			ValuePos: lit.ValuePos,
+			Kind: lit.Kind,
+			Value: rendered,
+		}
+	}
+
+	return lit
+}
+
+// normalizedQuotedLit rewrites a string or rune literal in canonical form. Escapes are respelled the way strconv.Quote and strconv.QuoteRune spell the value, so "\x61", "a" and `a` all print as "a". A string whose value holds a double quote or a backslash, and that strconv.CanBackquote can spell as a raw string, prints as a raw string instead, which needs no escapes and keeps struct tags in their usual form. A raw string holding a newline is left alone.
+//
+// normalizedQuotedLit doesn't modify lit. If lit is not a string or rune literal, or is already in canonical form, lit is returned as is.
+func normalizedQuotedLit(lit *ast.BasicLit) *ast.BasicLit {
+	var value string
+
+	switch lit.Kind {
+	case token.STRING:
+		if strings.HasPrefix(lit.Value, "`") && strings.Contains(lit.Value, "\n") {
+			return lit // a raw string over several lines keeps its form
+		}
+
+		unquoted, err := strconv.Unquote(lit.Value)
+		if err != nil {
+			return lit
+		}
+
+		if strconv.CanBackquote(unquoted) && (strings.Contains(unquoted, `"`) || strings.Contains(unquoted, `\`)) {
+			value = "`" + unquoted + "`"
+		} else {
+			value = strconv.Quote(unquoted)
+		}
+	case token.CHAR:
+		unquoted, err := strconv.Unquote(lit.Value)
+		if err != nil {
+			return lit
+		}
+
+		runes := []rune(unquoted)
+		if len(runes) != 1 {
+			return lit
+		}
+
+		value = strconv.QuoteRune(runes[0])
+	default:
+		return lit
+	}
+
+	if value == lit.Value {
+		return lit
+	}
+
+	return &ast.BasicLit{
 		ValuePos: lit.ValuePos,
 		Kind: lit.Kind,
-		Value: x,
+		Value: value,
 	}
+}
+
+// normalizedLit returns lit in canonical form: a number literal by normalizedNumber, and a string or rune literal by normalizedQuotedLit.
+func normalizedLit(lit *ast.BasicLit) *ast.BasicLit {
+	switch lit.Kind {
+	case token.INT, token.FLOAT, token.IMAG:
+		return normalizedNumber(lit)
+	case token.STRING, token.CHAR:
+		return normalizedQuotedLit(lit)
+	}
+
+	return lit
 }
 
 // distanceFrom returns the column difference between p.out (the current output position) and startOutCol. If the start position is on a different line from the current position (or either is unknown), the result is infinity.
@@ -514,7 +647,7 @@ func reduceDepth(depth int) int {
 }
 
 func sanitizeImportPath(lit *ast.BasicLit) *ast.BasicLit {
-	const illegalChars = `!"#$%&'()*,:;<=>?[\]^{|}` + "`\uFFFD"
+	const illegalChars = `!"#$%&'()*,:;<=>?[\]^{|}` + "`�"
 
 	// Note: An unmodified AST generated by go/parser will already contain a backward- or double-quoted path string that does not contain any invalid characters, and most of the work here is not needed. However, a modified or generated AST may possibly contain non-canonical paths. Do the work in all cases since it's not too hard and not speed-critical.
 
@@ -1462,8 +1595,8 @@ func (p *printer) expr1(pos token.Pos, expr ast.Expr, prec1, depth int) {
 			p.expr1(x.X.Pos(), x.X, prec, depth)
 		}
 	case *ast.BasicLit:
-		if p.Mode&normalizeNumbers != 0 {
-			x = normalizedNumber(x)
+		if p.Mode&normalizeLiterals != 0 {
+			x = normalizedLit(x)
 		}
 
 		p.print(x)

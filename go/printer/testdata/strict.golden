@@ -125,7 +125,7 @@ var _ = []struct {
 	in []byte
 	out T
 }{
-	{[]byte{1}, T{time.Date(2010, 0o1, 0o2, 0o3, 0o4, 0o5, 0, time.FixedZone("", 6*60*60+7*60))}},
+	{[]byte{1}, T{time.Date(2_010, 0o1, 0o2, 0o3, 0o4, 0o5, 0, time.FixedZone("", 6*60*60+7*60))}},
 }
 
 type Commented interface {

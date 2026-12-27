@@ -190,7 +190,7 @@ func TestChanType(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got, want := buf.String(), `<-(<-chan int)(nil)`; got != want {
+	if got, want := buf.String(), "<-(<-chan int)(nil)"; got != want {
 		t.Fatalf("got:\n%s\nwant:\n%s\n", got, want)
 	}
 }
@@ -842,7 +842,7 @@ func TestSourcePosNewline(t *testing.T) {
 		// silently dropping or mangling it.
 
 		fname string = "foo\nbar/bar.go"
-		src string = `package bar`
+		src string = "package bar"
 	)
 
 	lfset := token.NewFileSet()
@@ -959,7 +959,7 @@ func format(src []byte, mode checkMode) ([]byte, error) {
 	}
 
 	if mode&normNumber != 0 {
-		cfg.Mode |= normalizeNumbers
+		cfg.Mode |= normalizeLiterals
 	}
 
 	if mode&strictLayout != 0 {
@@ -1473,7 +1473,7 @@ func TestStrictVarHeaders(t *testing.T) {
 		{
 			name: "a var before an if statement",
 			src: "package p\n\nfunc f() {\n\tvar s string\n\tif s == \"\" {\n\t\tprintln(\"empty\")\n\t}\n}\n",
-			want: "if s := \"\"; s == \"\" {",
+			want: `if s := ""; s == "" {`,
 		},
 		{
 			name: "a var used after the loop keeps its declaration",

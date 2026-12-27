@@ -54,10 +54,10 @@ const (
 	// Keep these in sync with go/format/format.go.
 	tabWidth = 8
 
-	// printerNormalizeNumbers means to canonicalize number literal prefixes and exponents while printing. See https://golang.org/doc/go1.13#gofmt.
+	// printerNormalizeLiterals means to canonicalize literals while printing: number prefixes, digits, underscores and exponents, and the escapes of string and rune literals. See https://golang.org/doc/go1.13#gofmt.
 	//
 	// This value is defined in go/printer specifically for go/format and cmd/gofmt.
-	printerNormalizeNumbers = 1 << 30
+	printerNormalizeLiterals = 1 << 30
 
 	// exclusive is a weight that can be passed to a sequencer to cause a task to be executed without any other concurrent tasks.
 	exclusive = -1
@@ -97,7 +97,7 @@ var (
 	errFormattingDiffers = errors.New("formatting differs from forkmat's")
 
 	// printerMode may gain printer.StrictLayout from the -strict flag.
-	printerMode = printer.UseSpaces | printer.TabIndent | printerNormalizeNumbers
+	printerMode = printer.UseSpaces | printer.TabIndent | printerNormalizeLiterals
 
 	// fdSem guards the number of concurrently-open file descriptors.
 	//

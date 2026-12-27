@@ -22,7 +22,7 @@ var (
 
 func testprint(out io.Writer, node ast.Node) {
 	if err := (&Config{
-		Mode: TabIndent | UseSpaces | normalizeNumbers,
+		Mode: TabIndent | UseSpaces | normalizeLiterals,
 		Tabwidth: 8,
 		Indent: 0,
 	}).Fprint(out, fset, node); err != nil {

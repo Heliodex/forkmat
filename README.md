@@ -105,13 +105,21 @@ Files touched:
 
 Nothing is padded into a column now. `text/tabwriter` still runs – it is what implements `TabIndent` indentation and the `UseSpaces`/`RawFormat` modes – but the printer emits no `vtab` separators and no bare tabs between tokens any more. The one way to still get a column is a literal tab inside a comment: the printer preserves comment text verbatim, so the tabwriter sees it as a cell. One-line structs such as `struct{ A int }` are unchanged, since they were never column-aligned.
 
-### Octal literals print as `0o…`
+### Literals print in canonical form
 
-The old leading-zero spelling is rewritten to the `0o` form while numbers are normalised, so `0777` prints as `0o777`, `0_123` as `0o_123` and `00` as `0o0`. Decimal, hexadecimal, binary and floating-point literals are untouched, as is a lone `0`.
+Numbers are normalised while printing, so equivalent spellings converge:
 
-Imaginary literals are deliberately left alone: the grammar is `imaginary_lit = (decimal_digits | int_lit | float_lit) "i"`, so `0777i` is the *decimal* 777i, not octal 511i – rewriting it to `0o777i` would change its value. The existing normalisation still trims its leading zeros (`0777i` → `777i`). `0o777i`, being explicit, is valid and preserved.
+- Base prefixes and hexadecimal digits are lower-case (`0XCAFE` → `0xcafe`), and octal literals use the explicit `0o` prefix (`0777` → `0o777`, `0_123` → `0o123`, `00` → `0o0`). A lone `0` is untouched.
+- Underscores are removed and the integer part is regrouped from the right: three digits at a time in decimal and octal (`1000000` and `1000_000` → `1_000_000`), four at a time in hexadecimal and binary (`0xdeadbeef` → `0xdead_beef`). Underscores in the fraction and exponent are removed rather than regrouped.
+- Leading zeros of the integer part are dropped in decimal literals (`0123.5` → `123.5`), but kept in prefixed literals, where they can show a width (`0b00101101`). A fractional part keeps its trailing zeros (`1.2300` stays).
+- A missing integer or fraction part beside the point becomes `0`: `.5` → `0.5`, `5.` → `5.0`, `0x.8p1` → `0x0.8p1`.
+- Exponents lose their plus sign and leading zeros: `1E+06` → `1e6`, `0X1P+04` → `0x1p4`, `1e-06` → `1e-6`.
 
-This lives in `normalizedNumber` (`go/printer/nodes.go`), i.e. it applies when the `normalizeNumbers` mode bit is set – always true for gofmt and `go/format`.
+Imaginary literals follow the same rules with the `i` kept: the grammar is `imaginary_lit = (decimal_digits | int_lit | float_lit) "i"`, so `0777i` is the *decimal* 777i, not octal 511i – it must not become `0o777i`. It prints as `777i`, like any decimal literal with leading zeros. `0o777i`, being explicit, is valid and preserved.
+
+String and rune literals are respelled from their value the way `strconv.Quote` and `strconv.QuoteRune` spell it, so `"\x61"`, `"a"` and `` `a` `` all print as `"a"`, and `'\x41'` as `'A'`. A string whose value holds a double quote or a backslash, and that `strconv.CanBackquote` can spell as a raw string, prints raw instead, which needs no escapes and keeps struct tags in their usual form. A raw string holding a newline is left alone.
+
+This lives in `normalizedNumber` and `normalizedQuotedLit` (`go/printer/nodes.go`), i.e. it applies when the `normalizeLiterals` mode bit is set – always true for gofmt and `go/format`.
 
 Revert with `git diff`-level surgery on those hunks, or by pointing `cmd/forkmat/` back at the standard `go/printer` (see above) – the goldens then need regenerating as well.
 
@@ -264,7 +272,7 @@ What still follows the source:
 - Blank lines between import groups. forkmat sorts within each group, and the groups come from those blank lines, so they are kept.
 - Lines with several statements in the source (`a; b`) are split, and a trailing comment may move to a different node as a result.
 
-Not done yet: breaking long lines to a column width, redundant parentheses, and normalising string escapes.
+Not done yet: breaking long lines to a column width, and redundant parentheses.
 
 ### Generated files
 
@@ -497,7 +505,7 @@ The pipeline in `cmd/forkmat/internal.go`:
 - `writeFile` writes via a temp file and backs up the original; `-w` on a symlink or read-only tree can surprise you, so point it at scratch copies.
 - Golden-file tests: `cmd/forkmat/testdata/*.input` with matching `*.golden`. To probe a printing rule, add a case there and run `go test ./cmd/forkmat -run TestRewrite` or the full package.
 - Same idea in `go/printer/testdata/`, exercised by `go test ./go/printer`; `go test ./go/printer -run TestFiles -update` rewrites the `.golden` files from current behaviour, which is the quickest way to see what a printer tweak changed.
-- The printer's knobs are `Config.Mode`: `RawFormat`, `TabIndent`, `UseSpaces`, `SourcePos`, plus the unexported `normalizeNumbers` (1 << 30) that gofmt and `go/format` pass numerically. `Config.Indent` and `Tabwidth` control the rest; gofmt uses `Tabwidth: 8`, `Indent: 0`.
+- The printer's knobs are `Config.Mode`: `RawFormat`, `TabIndent`, `UseSpaces`, `SourcePos`, plus the unexported `normalizeLiterals` (1 << 30) that gofmt and `go/format` pass numerically. `Config.Indent` and `Tabwidth` control the rest; gofmt uses `Tabwidth: 8`, `Indent: 0`.
 
 ## Licence
 

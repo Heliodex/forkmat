@@ -742,7 +742,7 @@ func (p *printer) measured(n ast.Node) any {
 func (p *printer) sizeConfig() Config {
 	if p.strict() {
 		return {
-			Mode: RawFormat | StrictLayout | p.Mode&normalizeNumbers,
+			Mode: RawFormat | StrictLayout | p.Mode&normalizeLiterals,
 		}
 	}
 

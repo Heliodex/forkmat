@@ -103,7 +103,7 @@ Files touched:
 | `cmd/forkmat/*.go`, `go/printer/*.go` | mechanically reformatted by the new binary, so the tree stays self-consistent |
 | `cmd/forkmat/testdata/*.golden`, `go/printer/testdata/*.golden`, `*.x`, `*.raw`, `*.norm` | regenerated (`go test ./go/printer -run TestFiles -update`, same for `cmd/forkmat`); three hardcoded `\t` expectations in `printer_test.go` updated |
 
-Nothing is padded into a column now. `text/tabwriter` still runs – it is what implements `TabIndent` indentation and the `UseSpaces`/`RawFormat` modes – but the printer emits no `vtab` separators and no bare tabs between tokens any more. The one way to still get a column is a literal tab inside a comment: the printer preserves comment text verbatim, so the tabwriter sees it as a cell. One-line structs such as `struct{ A int }` are unchanged, since they were never column-aligned.
+Nothing is padded into a column now. `text/tabwriter` still runs – it is what implements `TabIndent` indentation and the `UseSpaces`/`RawFormat` modes – but the printer emits no `vtab` separators and no bare tabs between tokens any more. A tab inside a comment is replaced by a blank (a run of them by one), so comments render the same at every tab stop; directives and doc comment code lines keep theirs, and so does a `/*` comment over several lines, whose tabs are usually the alignment of the text it holds. One-line structs such as `struct{ A int }` are unchanged, since they were never column-aligned.
 
 ### Literals print in canonical form
 

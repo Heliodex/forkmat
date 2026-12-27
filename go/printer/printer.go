@@ -926,10 +926,48 @@ func trimRight(s string) string {
 	return strings.TrimRightFunc(s, unicode.IsSpace)
 }
 
+// canonicalCommentText returns text with its tabs replaced by blanks, so a comment looks the same at every tab stop: a tab in a comment otherwise survives into the output and renders at whatever tab stop its column happens to reach. Directives keep their text exactly, as does a //-style comment starting with a tab, which is a code line of a doc comment and would stop being one with a blank in its place. A /*-style comment over several lines keeps its tabs, since they are usually the alignment of the code or text it holds, such as a cgo preamble.
+func canonicalCommentText(text string) string {
+	switch {
+	case !strings.Contains(text, "\t"):
+		return text
+	case strings.HasPrefix(text, "//"):
+		if strings.HasPrefix(text, "//\t") || isDirective(text[2:]) || constraint.IsGoBuild(text) || constraint.IsPlusBuild(text) {
+			return text
+		}
+	case strings.Contains(text, "\n"):
+		return text
+	}
+
+	// a run of tabs becomes one blank: the alignment it made is gone with the columns it aligned to
+	var b strings.Builder
+
+	b.Grow(len(text))
+
+	tab := false
+
+	for _, r := range text {
+		if r == '\t' {
+			if tab {
+				continue
+			}
+
+			tab = true
+			r = ' '
+		} else {
+			tab = false
+		}
+
+		b.WriteRune(r)
+	}
+
+	return b.String()
+}
+
 func (p *printer) writeComment(comment *ast.Comment) {
 	const linePrefix = "//line "
 
-	text := comment.Text
+	text := canonicalCommentText(comment.Text)
 	pos := p.posFor(comment.Pos())
 
 	if strings.HasPrefix(text, linePrefix) && (!pos.IsValid() || pos.Column == 1) {

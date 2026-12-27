@@ -728,9 +728,9 @@ func _() {
 	var ftable *bufio.Writer // y.go file
 	var foutput *bufio.Writer // y.output file
 
-	var oflag string // -o [y.go]		- y.go file
-	var vflag string // -v [y.output]	- y.output file
-	var lflag bool // -l			- disable line directives
+	var oflag string // -o [y.go] - y.go file
+	var vflag string // -v [y.output] - y.output file
+	var lflag bool // -l - disable line directives
 }
 
 // Trailing white space in comments should be trimmed

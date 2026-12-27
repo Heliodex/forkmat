@@ -394,6 +394,11 @@ func formatSource(filename string, src []byte, fragmentOk, fromDisk bool, r *rep
 		boolIdentities(file, typesOf)
 	}
 
+	if *strict && rewritable {
+		// -strict writes variables declared with a zero value as var declarations without one (see zerovars.go)
+		zeroValueVars(fileSet, filename, file, typesOf)
+	}
+
 	if *mergeCasesFlag && rewritable {
 		mergeCases(fileSet, file)
 	}

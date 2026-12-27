@@ -1837,8 +1837,8 @@ func zeroVarType(e ast.Expr) ast.Expr {
 	return nil
 }
 
-// strictZeroVars rewrites a := declaration of a block whose value is a zero value (see zeroVarType) as a var declaration that names the type.
-func (p *printer) strictZeroVars(list []ast.Stmt) []ast.Stmt {
+// strictZeroVars rewrites a := declaration of a block whose value is a zero value (see zeroVarType) as a var declaration that names the type. A name the enclosing function already has (a parameter or named result, see outer) is assigned by such a := rather than declared, so it keeps its place: written as a var it would shadow the name. Typed zero values of several names are rewritten before printing by forkmat's own pass (see zerovars.go in cmd/forkmat).
+func (p *printer) strictZeroVars(list []ast.Stmt, outer map[string]bool) []ast.Stmt {
 	out := make([]ast.Stmt, 0, len(list))
 
 	for _, s := range list {
@@ -1849,7 +1849,7 @@ func (p *printer) strictZeroVars(list []ast.Stmt) []ast.Stmt {
 		}
 
 		name, ok := as.Lhs[0].(*ast.Ident)
-		if !ok || name.Name == "_" || p.commentIn(as.Pos(), as.End()) {
+		if !ok || name.Name == "_" || outer[name.Name] || p.commentIn(as.Pos(), as.End()) {
 			out = append(out, s)
 			continue
 		}

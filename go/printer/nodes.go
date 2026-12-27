@@ -1940,7 +1940,7 @@ func (p *printer) stmtList(list []ast.Stmt, head token.Pos, nindent int, nextIsR
 		// the names of the function's parameters and results belong to the first statement list printed, its body
 		outer := p.bodyNames
 		p.bodyNames = nil
-		list = p.strictGroupStmts(p.strictZeroVars(p.strictHeaders(p.strictShortVars(list), outer)), head)
+		list = p.strictGroupStmts(p.strictZeroVars(p.strictHeaders(p.strictShortVars(list), outer), outer), head)
 	}
 
 	if nindent > 0 {

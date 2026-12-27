@@ -280,6 +280,18 @@ func zeros() {
     _, _ = p, q
 }
 
+// A := of a zero value that assigns a parameter or named result is not a
+// declaration, so it is not written as a var declaration.
+func zeroParam(x int) int {
+    x := 0
+    return x
+}
+
+func zeroResult() (x int) {
+    x := 0
+    return x
+}
+
 // Consecutive var specs of one type and no values share one line. A spec
 // with a value, or with a comment, is kept apart.
 var (

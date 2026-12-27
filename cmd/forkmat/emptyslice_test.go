@@ -21,7 +21,7 @@ func emptyText(t *testing.T, src string) string {
 		t.Fatalf("parse: %v", err)
 	}
 
-	emptySlices(file)
+	emptyAllocs(file)
 
 	var buf bytes.Buffer
 
@@ -37,7 +37,7 @@ func emptyText(t *testing.T, src string) string {
 	return strings.Join(strings.Fields(buf.String()), " ")
 }
 
-func TestEmptySlices(t *testing.T) {
+func TestEmptyAllocs(t *testing.T) {
 	tests := []struct {
 		name, body, want string
 	}{
@@ -60,6 +60,46 @@ func TestEmptySlices(t *testing.T) {
 			name: "a slice expression keeps the declaration",
 			body: "x := []int{}\n\t_ = x[:0]",
 			want: "x := []int{} _ = x[:0]",
+		},
+		{
+			name: "made with length zero",
+			body: "x := make([]int, 0)\n\tx = append(x, 1)",
+			want: "var x []int",
+		},
+		{
+			name: "made with a capacity keeps the declaration",
+			body: "x := make([]int, 0, 4)\n\tx = append(x, 1)",
+			want: "x := make([]int, 0, 4)",
+		},
+		{
+			name: "only assigned to the blank identifier",
+			body: "x := []int{}\n\t_ = x",
+			want: "var x []int",
+		},
+		{
+			name: "a map only ranged over, measured and read",
+			body: "x := map[string]int{}\n\tfor k := range x {\n\t\t_ = k\n\t}\n\t_ = len(x)\n\t_ = x[\"a\"]",
+			want: "var x map[string]int",
+		},
+		{
+			name: "a map made with a literal hint",
+			body: "x := make(map[string]int, 8)\n\t_ = len(x)",
+			want: "var x map[string]int",
+		},
+		{
+			name: "a written map keeps the declaration",
+			body: "x := map[string]int{}\n\tx[\"a\"] = 1",
+			want: `x := map[string]int{} x["a"] = 1`,
+		},
+		{
+			name: "a map deleted from keeps the declaration",
+			body: "x := make(map[string]int)\n\tdelete(x, \"a\")",
+			want: `x := make(map[string]int) delete(x, "a")`,
+		},
+		{
+			name: "a map made with a computed hint keeps the declaration",
+			body: "x := make(map[string]int, len(xs))\n\t_ = len(x)",
+			want: "x := make(map[string]int, len(xs))",
 		},
 	}
 

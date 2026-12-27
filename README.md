@@ -236,11 +236,7 @@ The rules:
   written `range x`; of a string, `range len(x)`. An index the body does not use
   gives `for range n`. The types come from type-checking the file; a bound whose
   type cannot be found keeps its loop.
-- `x := []T{}` is written `var x []T` when the rest of the block uses `x` only
-  where nil and empty behave the same: an append assigned back to `x`, a range,
-  `len` or `cap`, or an index. Any other use (a comparison with nil, a return, a
-  call argument, a slice expression, an address, or another declaration of the
-  name) keeps the `:=`.
+- An empty slice or map declared with `:=` is written as a `var` declaration when the rest of the block uses the name only where nil and empty behave the same. That is `x := []T{}`, `x := make([]T, 0)` (with no capacity, or a zero one), `x := map[K]V{}` and `x := make(map[K]V)` (with no hint, or a literal one) becoming `var x []T` or `var x map[K]V`. For a slice the safe uses are an append assigned back to the name, a range, `len` or `cap`, an index, or `_ = x`; for a map, a range, `len`, an index read, or `_ = x` – writing to a nil map panics, so an index assignment, an increment, a `delete` or a `clear` keeps the `:=`. Any other use (a comparison with nil, a return, a call argument, a slice expression, an address, or another declaration of the name) keeps the `:=` too.
 - `interface{}` is written `any`, unless the file declares its own `any` at
   package level.
 - `new(T)` is written `&T{}` when `T` is a struct type, since a composite literal reads as the value it builds and can set fields by name. `new` stays for other types, such as `new(int)`, and in the header of an `if`, `for` or `switch`, where the literal would not parse. The type checker decides whether `new` is the builtin and whether `T` is a struct, so a shadowed `new` is left alone (`cmd/forkmat/newlit.go`).

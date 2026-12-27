@@ -376,7 +376,7 @@ func formatSource(filename string, src []byte, fragmentOk, fromDisk bool, r *rep
 	if *strict && rewritable {
 		// -strict declares empty slices that nil can stand in for with var (see
 		// emptyslice.go)
-		emptySlices(file)
+		emptyAllocs(file)
 	}
 
 	if *strict && rewritable {

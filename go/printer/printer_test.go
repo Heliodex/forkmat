@@ -176,7 +176,7 @@ func TestChanType(t *testing.T) {
 					Name: "int",
 				},
 			},
-			Args: []ast.Expr{
+			Args: {
 				&ast.Ident{
 					Name: "nil",
 				},
@@ -275,9 +275,9 @@ func TestCompositeLitInControlClause(t *testing.T) { // issue 43598
 			"if _ = %s; ok {\n}",
 			func(x ast.Expr) ast.Stmt {
 				init := &ast.AssignStmt{
-					Lhs: []ast.Expr{blank},
+					Lhs: {blank},
 					Tok: token.ASSIGN,
-					Rhs: []ast.Expr{x},
+					Rhs: {x},
 				}
 
 				return &ast.IfStmt{
@@ -400,9 +400,9 @@ func TestCompositeLitInControlClause(t *testing.T) { // issue 43598
 					},
 				}
 				init := &ast.AssignStmt{
-					Lhs: []ast.Expr{blank},
+					Lhs: {blank},
 					Tok: token.ASSIGN,
-					Rhs: []ast.Expr{x},
+					Rhs: {x},
 				}
 
 				return &ast.TypeSwitchStmt{
@@ -565,15 +565,15 @@ func f()
 `
 
 	src := &ast.File{
-		Name: &ast.Ident{
+		Name: {
 			Name: "p",
 		},
-		Decls: []ast.Decl{
+		Decls: {
 			&ast.FuncDecl{
-				Name: &ast.Ident{
+				Name: {
 					Name: "f",
 				},
-				Type: &ast.FuncType{},
+				Type: {},
 			},
 		},
 	}

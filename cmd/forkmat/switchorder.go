@@ -792,9 +792,9 @@ func switchCaseOrderSource(filename string, src []byte, file *ast.File) {
 		filename: filename,
 		src: src,
 		file: file,
-		imports: map[string]*types.Package{},
-		scopes: map[ast.Node]map[string]bool{},
-		indexes: map[string]map[string]int{},
+		imports: {},
+		scopes: {},
+		indexes: {},
 	}
 	typeExprs := packageTypeExprs(filename, file)
 

@@ -1653,7 +1653,7 @@ func zeroDecl(s ast.Stmt) (*ast.Ident, ast.Expr, bool) {
 	case numericTypes[typ.Name]:
 		return name, &ast.CallExpr{
 			Fun: typ,
-			Args: []ast.Expr{
+			Args: {
 				&ast.BasicLit{
 					ValuePos: typ.Pos(),
 					Kind: token.INT,
@@ -1814,9 +1814,9 @@ func (p *printer) strictZeroVars(list []ast.Stmt) []ast.Stmt {
 			Decl: &ast.GenDecl{
 				TokPos: as.Pos(),
 				Tok: token.VAR,
-				Specs: []ast.Spec{
+				Specs: {
 					&ast.ValueSpec{
-						Names: []*ast.Ident{name},
+						Names: {name},
 						Type: typ,
 						Comment: p.trailingComment(as.End()),
 					},

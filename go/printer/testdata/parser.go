@@ -2220,7 +2220,7 @@ func (p *parser) parseCommClause() *ast.CommClause {
 					Lhs: lhs,
 					TokPos: pos,
 					Tok: tok,
-					Rhs: []ast.Expr{rhs},
+					Rhs: {rhs},
 				}
 			} else {
 				comm = &ast.ExprStmt{
@@ -2704,7 +2704,7 @@ func (p *parser) parseFuncDecl() *ast.FuncDecl {
 		Doc: doc,
 		Recv: recv,
 		Name: ident,
-		Type: &ast.FuncType{pos, params, results},
+		Type: {pos, params, results},
 		Body: body,
 	}
 

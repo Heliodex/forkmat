@@ -49,8 +49,8 @@ var (
 
 	// sharedImporter imports the packages of every check of the run (see depImporter).
 	sharedImporter types.ImporterFrom = &depImporter{
-		entries: map[string]*importEntry{},
-		waits: map[int]*importEntry{},
+		entries: {},
+		waits: {},
 		src: importer.ForCompiler(token.NewFileSet(), "source", nil).(types.ImporterFrom),
 	}
 )

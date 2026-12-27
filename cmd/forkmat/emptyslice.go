@@ -84,9 +84,9 @@ func emptySliceList(list []ast.Stmt) []ast.Stmt {
 			Decl: &ast.GenDecl{
 				TokPos: s.Pos(),
 				Tok: token.VAR,
-				Specs: []ast.Spec{
+				Specs: {
 					&ast.ValueSpec{
-						Names: []*ast.Ident{name},
+						Names: {name},
 						Type: typ,
 					},
 				},

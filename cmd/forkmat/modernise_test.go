@@ -19,7 +19,7 @@ func TestApplyFixEdits(t *testing.T) {
 	}{
 		{
 			name: "insertions at one place keep their order",
-			edits: []textEdit{
+			edits: {
 				{
 					start: 2,
 					end: 2,
@@ -35,7 +35,7 @@ func TestApplyFixEdits(t *testing.T) {
 		},
 		{
 			name: "a deletion and an insertion at its start",
-			edits: []textEdit{
+			edits: {
 				{
 					start: 2,
 					end: 4,
@@ -193,13 +193,13 @@ func TestOptInFixes(t *testing.T) {
 	}{
 		{
 			name: "inline replaces a call to a function marked //go:fix inline",
-			suite: []*analysis.Analyzer{inline.Analyzer},
+			suite: {inline.Analyzer},
 			src: "package p\n\n//go:fix inline\nfunc double(x int) int { return x + x }\n\nfunc f() int {\n\treturn double(3)\n}\n",
 			want: "package p\n\n//go:fix inline\nfunc double(x int) int { return x + x }\n\nfunc f() int {\n\treturn 3 + 3\n}\n",
 		},
 		{
 			name: "composite keys an unkeyed literal of an imported struct",
-			suite: []*analysis.Analyzer{composite.Analyzer},
+			suite: {composite.Analyzer},
 			src: "package p\n\nimport \"net/url\"\n\nfunc f() *url.URL {\n\treturn &url.URL{\"https\", \"\", nil, \"example.com\", \"\", \"\", \"\", \"\", \"\", false, false}\n}\n",
 			want: "",
 		},

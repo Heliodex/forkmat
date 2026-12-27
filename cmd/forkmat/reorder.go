@@ -499,6 +499,7 @@ func moduleDeps(root string) map[string]string {
 		dirs := map[string]string{}
 		// the go command of the toolchain that the standard library is read from: an older one on PATH cannot list a module that needs a newer Go
 		goCmd := filepath.Join(build.Default.GOROOT, "bin", "go")
+
 		if _, err := os.Stat(goCmd); err != nil {
 			goCmd = "go"
 		}

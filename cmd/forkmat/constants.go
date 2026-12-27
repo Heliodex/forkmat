@@ -433,7 +433,7 @@ func unwrapConversion(vs *ast.ValueSpec) {
 // constDecl returns the const declaration of the := statement a, with the type typ when it is inferred.
 func constDecl(a *ast.AssignStmt, typ string, unwrap bool) ast.Stmt {
 	spec := &ast.ValueSpec{
-		Names: []*ast.Ident{identOf(a.Lhs[0])},
+		Names: {identOf(a.Lhs[0])},
 		Values: a.Rhs,
 	}
 
@@ -452,7 +452,7 @@ func constDecl(a *ast.AssignStmt, typ string, unwrap bool) ast.Stmt {
 		Decl: &ast.GenDecl{
 			TokPos: a.Pos(),
 			Tok: token.CONST,
-			Specs: []ast.Spec{spec},
+			Specs: {spec},
 		},
 	}
 }

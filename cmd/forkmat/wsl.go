@@ -171,9 +171,9 @@ func wslTypes(fset *token.FileSet, filename string, file *ast.File) *types.Info 
 	}
 
 	info := &types.Info{
-		Types: map[ast.Expr]types.TypeAndValue{},
-		Defs: map[*ast.Ident]types.Object{},
-		Uses: map[*ast.Ident]types.Object{},
+		Types: {},
+		Defs: {},
+		Uses: {},
 	}
 	conf := types.Config{
 		Importer: sharedImporter,
@@ -191,7 +191,7 @@ func wslDiagnostics(fset *token.FileSet, filename string, file *ast.File) []wslD
 	pass := &analysis.Pass{
 		Analyzer: wsl.NewAnalyzer(nil),
 		Fset: fset,
-		Files: []*ast.File{file},
+		Files: {file},
 		TypesInfo: wslTypes(fset, filename, file),
 		Report: func(d analysis.Diagnostic) {
 			diags = append(diags, {

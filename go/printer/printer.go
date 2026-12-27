@@ -275,11 +275,11 @@ func newPrinter(cfg *Config, fset *token.FileSet, nodeSizes map[ast.Node]int) *p
 		nodeSizes: nodeSizes,
 		output: p.output[:0],
 		wsbuf: p.wsbuf[:0],
-		out: token.Position{
+		out: {
 			Line: 1,
 			Column: 1,
 		},
-		pos: token.Position{
+		pos: {
 			Line: 1,
 			Column: 1,
 		},

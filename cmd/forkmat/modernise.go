@@ -91,14 +91,14 @@ func bytesOverlap(a, b textEdit) bool {
 // checkModerniseFiles type-checks the files of one package under the Go version of its module, the first file among them. Errors are ignored: an expression whose type cannot be found has no entry.
 func checkModerniseFiles(fset *token.FileSet, files []*ast.File, goVersion string) (*types.Package, *types.Info) {
 	info := &types.Info{
-		Types: map[ast.Expr]types.TypeAndValue{},
-		Instances: map[*ast.Ident]types.Instance{},
-		Defs: map[*ast.Ident]types.Object{},
-		Uses: map[*ast.Ident]types.Object{},
-		Implicits: map[ast.Node]types.Object{},
-		Selections: map[*ast.SelectorExpr]*types.Selection{},
-		Scopes: map[ast.Node]*types.Scope{},
-		FileVersions: map[*ast.File]string{},
+		Types: {},
+		Instances: {},
+		Defs: {},
+		Uses: {},
+		Implicits: {},
+		Selections: {},
+		Scopes: {},
+		FileVersions: {},
 	}
 	conf := types.Config{
 		Importer: sharedImporter,

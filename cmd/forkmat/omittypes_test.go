@@ -20,7 +20,12 @@ func TestOmitTypes(t *testing.T) {
 			"func f() (P, *P) {\n\treturn P{}, &P{1, 2}\n}",
 			"func f() (P, *P) {\n\treturn {}, {1, 2}\n}",
 		},
-		{"field of a literal that keeps its type", "1.28", "type c struct{ p, q P }\n\nvar a = c{p: P{1, 2}, q: P{}}", "type c struct{ p, q P }\n\nvar a = c{p: {1, 2}, q: {}}"},
+		{
+			"field of a literal that keeps its type",
+			"1.28",
+			"type c struct{ p, q P }\n\nvar a = c{p: P{1, 2}, q: P{}}",
+			"type c struct{ p, q P }\n\nvar a = c{p: {1, 2}, q: {}}",
+		},
 		{"no context", "1.28", "func f() {\n\ta := P{}\n\t_ = a\n}", "func f() {\n\ta := P{}\n\t_ = a\n}"},
 		{"unresolved type", "1.28", "func f() {\n\tF(T{})\n}", "func f() {\n\tF(T{})\n}"},
 		{"interface", "1.28", "var a any = P{}", "var a any = P{}"},

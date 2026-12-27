@@ -19,7 +19,8 @@ import (
 type (
 	// omission is a composite literal whose type may be removed. The offsets are those of the source.
 	omission struct {
-		start, lbrace int // the bytes to remove: the type, and the & before it
+		start,
+		lbrace, // the bytes to remove: the type, and the & before it
 		rbrace int // where the literal ends
 		typ string // the type of the expression, which it must keep
 	}
@@ -35,8 +36,8 @@ type (
 func checkOmitted(filename, goVersion string, src []byte) (*ast.File, *types.Info, omitCheck, bool) {
 	fset := sharedFset
 	res := omitCheck{
-		errs: map[string]int{},
-		types: map[int]string{},
+		errs: {},
+		types: {},
 	}
 
 	file, err := parser.ParseFile(fset, filename, src, parser.ParseComments)
@@ -50,7 +51,7 @@ func checkOmitted(filename, goVersion string, src []byte) (*ast.File, *types.Inf
 	}
 
 	info := &types.Info{
-		Types: map[ast.Expr]types.TypeAndValue{},
+		Types: {},
 	}
 	conf := types.Config{
 		Importer: sharedImporter,

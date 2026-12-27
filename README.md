@@ -121,6 +121,12 @@ String and rune literals are respelled from their value the way `strconv.Quote` 
 
 This lives in `normalizedNumber` and `normalizedQuotedLit` (`go/printer/nodes.go`), i.e. it applies when the `normalizeLiterals` mode bit is set – always true for gofmt and `go/format`.
 
+### Parentheses print only where precedence requires them
+
+A parenthesised expression prints without its parentheses when the precedence of where it stands already groups it that way, and a chain of parentheses collapses to a single pair where a pair is kept: `(a * b) + c` prints as `a*b + c`, `((x))` as `x`, and `(f())` as `f()`. Types, composite and function literals, and unary `<-` and `~` always keep theirs, as does any expression holding a typed composite literal, and an expression whose right end is a function type whose result the following token would extend, such as `(x * func()) * y`. Binary spacing and the blanks around slice indices are decided as the expression prints, with the dropped parentheses gone. In a control clause, an expression that needs parentheses to protect a composite literal gets a fresh pair, whether or not the source had one.
+
+This is `parenExpr` and `keepParens` (`go/printer/strict.go`), applied by `expr1` in `go/printer/nodes.go` in every mode, not only under `-strict`.
+
 Revert with `git diff`-level surgery on those hunks, or by pointing `cmd/forkmat/` back at the standard `go/printer` (see above) – the goldens then need regenerating as well.
 
 ### Function bodies are never one line
@@ -272,7 +278,7 @@ What still follows the source:
 - Blank lines between import groups. forkmat sorts within each group, and the groups come from those blank lines, so they are kept.
 - Lines with several statements in the source (`a; b`) are split, and a trailing comment may move to a different node as a result.
 
-Not done yet: breaking long lines to a column width, and redundant parentheses.
+Not done yet: breaking long lines to a column width.
 
 ### Generated files
 
@@ -298,7 +304,7 @@ A conversion is kept when:
 - its operand's type differs, such as `string(b)` for a byte slice or `int(m)` for a `MyInt`;
 - its type names a member of an imported package, such as `time.Duration(d)`, since removing it could leave the import unused.
 
-Where the operand's operators would bind differently in the conversion's place, it is parenthesised; `-strict` drops parentheses that are not needed.
+Where the operand's operators would bind differently in the conversion's place, it is parenthesised; the printer then drops parentheses that are not needed.
 
 It is off by default, and runs on complete files only. Type-checking a file loads its imports from source, so it is slower than the other passes. A package with cgo files, such as `net`, is read from its pure Go files, since running the cgo tool for each one cost about a second.
 

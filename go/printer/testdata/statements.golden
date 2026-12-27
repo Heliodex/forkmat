@@ -489,19 +489,19 @@ func _() {
 	// leave parentheses in init/post statements even if not required
 	// (in contrast to condition expressions where parentheses are
 	// always stripped if not required)
-	if x = (T); c {
+	if x = T; c {
 	}
-	if x == (T); c {
+	if x == T; c {
 	}
-	if (x == T); c {
+	if x == T; c {
 	}
-	if (x == T); c {
+	if x == T; c {
 	}
-	if x <- (T); c {
+	if x <- T; c {
 	}
-	if (T.x)++; c {
+	if T.x++; c {
 	}
-	if (T).x--; c {
+	if T.x--; c {
 	}
 
 	if x = (T{}); c {
@@ -519,19 +519,19 @@ func _() {
 	if (T{}).x--; c {
 	}
 
-	for x = (T); c; x = (T) {
+	for x = T; c; x = T {
 	}
-	for x == (T); c; x == (T) {
+	for x == T; c; x == T {
 	}
-	for (x == T); c; (x == T) {
+	for x == T; c; x == T {
 	}
-	for (x == T); c; (x == T) {
+	for x == T; c; x == T {
 	}
-	for x <- (T); c; x <- (T) {
+	for x <- T; c; x <- T {
 	}
-	for (x)++; c; x <- (T) {
+	for x++; c; x <- T {
 	}
-	for (x)++; c; x <- (T) {
+	for x++; c; x <- T {
 	}
 
 	for x = (T{}); c; x = (T{}) {
@@ -608,13 +608,13 @@ func _() {
 	}
 	if x == a+b*(T{42}[0]) {
 	}
-	if x == a+(b*(T{42}[0])) {
+	if x == a+b*(T{42}[0]) {
 	}
 	if x == a+b*(T{42}[0]) {
 	}
-	if (a + b*(T{42}[0])) == x {
+	if a+b*(T{42}[0]) == x {
 	}
-	if (a + b*(T{42}[0])) == x {
+	if a+b*(T{42}[0]) == x {
 	}
 
 	if struct{ x bool }{false}.x {

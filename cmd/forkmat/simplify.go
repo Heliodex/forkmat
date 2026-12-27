@@ -123,13 +123,14 @@ func (s simplifier) Visit(node ast.Node) ast.Visitor {
 			break
 		}
 
-		if s, _ := n.X.(*ast.Ident); s != nil {
+		// Parentheses are stripped wherever they are, because the printer drops the ones precedence does not need: looking only at the bare forms would leave a[3:(len(a))] for a second run to simplify.
+		if s, _ := ast.Unparen(n.X).(*ast.Ident); s != nil {
 			// the array/slice object is a single identifier
-			if call, _ := n.High.(*ast.CallExpr); call != nil && len(call.Args) == 1 && !call.Ellipsis.IsValid() {
+			if call, _ := ast.Unparen(n.High).(*ast.CallExpr); call != nil && len(call.Args) == 1 && !call.Ellipsis.IsValid() {
 				// the high expression is a function call with a single argument
-				if fun, _ := call.Fun.(*ast.Ident); fun != nil && fun.Name == "len" {
+				if fun, _ := ast.Unparen(call.Fun).(*ast.Ident); fun != nil && fun.Name == "len" {
 					// the function called is "len"
-					if arg, _ := call.Args[0].(*ast.Ident); arg != nil && arg.Name == s.Name {
+					if arg, _ := ast.Unparen(call.Args[0]).(*ast.Ident); arg != nil && arg.Name == s.Name {
 						// the len argument is the array/slice object
 						n.High = nil
 					}

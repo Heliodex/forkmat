@@ -1248,10 +1248,16 @@ func (p *printer) strictImportSpecs(d *ast.GenDecl) []ast.Spec {
 	return specs
 }
 
-// strictNeedsParens reports whether x, printed where an operator of precedence prec1 binds, must keep parentheses. Primary expressions never need them. Types, composite and function literals, and unary <- and ~ always keep theirs: for those, dropping the parentheses could change how the code parses. A parenthesized typed composite literal also keeps its parentheses wherever one appears inside, so that a control clause still parses.
-func strictNeedsParens(x ast.Expr, prec1 int) bool {
+// keepParens reports whether x, printed where an operator of precedence prec1 binds, must keep parentheses. Primary expressions never need them. Types, composite and function literals, and unary <- and ~ always keep theirs: for those, dropping the parentheses could change how the code parses. A parenthesized typed composite literal also keeps its parentheses wherever one appears inside, so that a control clause still parses. An expression whose right end is a function type whose result the following token would extend also keeps its parentheses, however the precedence looks: (x * func()) * y must not drop them, or the y is read as the result type.
+func keepParens(x ast.Expr, prec1 int) bool {
 	if hasCompositeLit(x) {
 		return true
+	}
+
+	for _, tok := range []token.Token{token.PERIOD, token.LBRACK, token.LPAREN, token.MUL, token.ARROW} {
+		if continuesResult(x, tok) {
+			return true
+		}
 	}
 
 	switch x := x.(type) {
@@ -1268,8 +1274,8 @@ func strictNeedsParens(x ast.Expr, prec1 int) bool {
 	return true
 }
 
-// strictParenExpr prints a parenthesized expression under StrictLayout. The parentheses are dropped when the precedence of the context already groups the expression (see strictNeedsParens), and any chain of parentheses collapses to a single pair.
-func (p *printer) strictParenExpr(x *ast.ParenExpr, prec1, depth int) {
+// parenExpr prints a parenthesized expression. The parentheses are dropped when the precedence of the context already groups the expression (see keepParens), and any chain of parentheses collapses to a single pair.
+func (p *printer) parenExpr(x *ast.ParenExpr, prec1, depth int) {
 	inner := x.X
 
 	for {
@@ -1281,7 +1287,7 @@ func (p *printer) strictParenExpr(x *ast.ParenExpr, prec1, depth int) {
 		inner = px.X
 	}
 
-	if !strictNeedsParens(inner, prec1) {
+	if !keepParens(inner, prec1) {
 		p.expr1(inner.Pos(), inner, prec1, depth)
 		return
 	}
@@ -1298,8 +1304,8 @@ func (p *printer) strictParenExpr(x *ast.ParenExpr, prec1, depth int) {
 	p.print(token.RPAREN)
 }
 
-// strictOperand returns the operand e as it prints under StrictLayout when it is an operand of an operator of precedence prec1: if its parentheses are dropped, the parenthesized expression itself, otherwise e.
-func strictOperand(e ast.Expr, prec1 int) ast.Expr {
+// shownOperand returns the operand e as it prints when it is an operand of an operator of precedence prec1: if its parentheses are dropped, the naked operand, otherwise e itself.
+func shownOperand(e ast.Expr, prec1 int) ast.Expr {
 	px, ok := e.(*ast.ParenExpr)
 	if !ok {
 		return e
@@ -1316,7 +1322,7 @@ func strictOperand(e ast.Expr, prec1 int) ast.Expr {
 		inner = ipx.X
 	}
 
-	if strictNeedsParens(inner, prec1) {
+	if keepParens(inner, prec1) {
 		return e
 	}
 
@@ -1325,7 +1331,7 @@ func strictOperand(e ast.Expr, prec1 int) ast.Expr {
 
 // leftmostPos returns the position of the first token of e when it prints under StrictLayout. That can differ from e.Pos(): if the parentheses around the leftmost operand are dropped, the operand starts the expression.
 func leftmostPos(e ast.Expr, prec int) token.Pos {
-	e = strictOperand(e, prec)
+	e = shownOperand(e, prec)
 
 	switch x := e.(type) {
 	case *ast.BinaryExpr:

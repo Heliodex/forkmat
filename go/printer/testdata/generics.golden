@@ -70,7 +70,7 @@ type _[P *T | <-T | T,] struct{}
 type _ []byte
 type _ [n]byte
 type _ [P(T)]byte
-type _ [P((T))]byte
+type _ [P(T)]byte
 type _ [P * *T]byte
 type _ [P * T]byte
 type _ [P(*T)]byte

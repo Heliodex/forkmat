@@ -145,21 +145,21 @@ func isTypeName(x ast.Expr) bool {
 func leftmostUntypedLit(x ast.Expr) bool {
 	switch x := x.(type) {
 	case *ast.BinaryExpr:
-		return leftmostUntypedLit(strictOperand(x.X, x.Op.Precedence()))
+		return leftmostUntypedLit(shownOperand(x.X, x.Op.Precedence()))
 	case *ast.CallExpr:
-		return leftmostUntypedLit(strictOperand(x.Fun, token.HighestPrec))
+		return leftmostUntypedLit(shownOperand(x.Fun, token.HighestPrec))
 	case *ast.CompositeLit:
 		return x.Type == nil
 	case *ast.IndexExpr:
-		return leftmostUntypedLit(strictOperand(x.X, token.HighestPrec))
+		return leftmostUntypedLit(shownOperand(x.X, token.HighestPrec))
 	case *ast.IndexListExpr:
-		return leftmostUntypedLit(strictOperand(x.X, token.HighestPrec))
+		return leftmostUntypedLit(shownOperand(x.X, token.HighestPrec))
 	case *ast.SelectorExpr:
-		return leftmostUntypedLit(strictOperand(x.X, token.HighestPrec))
+		return leftmostUntypedLit(shownOperand(x.X, token.HighestPrec))
 	case *ast.SliceExpr:
-		return leftmostUntypedLit(strictOperand(x.X, token.HighestPrec))
+		return leftmostUntypedLit(shownOperand(x.X, token.HighestPrec))
 	case *ast.TypeAssertExpr:
-		return leftmostUntypedLit(strictOperand(x.X, token.HighestPrec))
+		return leftmostUntypedLit(shownOperand(x.X, token.HighestPrec))
 	}
 
 	return false
@@ -845,7 +845,7 @@ func (p *printer) indentList(list []ast.Expr) bool {
 
 // ---------------------------------------------------------------------------- Expressions
 
-func walkBinary(e *ast.BinaryExpr, strict bool) (has4, has5 bool, maxProblem int) {
+func walkBinary(e *ast.BinaryExpr) (has4, has5 bool, maxProblem int) {
 	switch e.Op.Precedence() {
 	case 4:
 		has4 = true
@@ -853,13 +853,9 @@ func walkBinary(e *ast.BinaryExpr, strict bool) (has4, has5 bool, maxProblem int
 		has5 = true
 	}
 
-	x := e.X
-	y := e.Y
-
-	if strict {
-		x = strictOperand(x, e.Op.Precedence())
-		y = strictOperand(y, e.Op.Precedence()+1)
-	}
+	// Look at the operands as binaryExpr prints them, with any parentheses precedence does not need dropped.
+	x := shownOperand(e.X, e.Op.Precedence())
+	y := shownOperand(e.Y, e.Op.Precedence()+1)
 
 	// Look at x as binaryExpr prints it, possibly parenthesized.
 	switch l := parenIfContinued(x, e.Op).(type) {
@@ -869,7 +865,7 @@ func walkBinary(e *ast.BinaryExpr, strict bool) (has4, has5 bool, maxProblem int
 			break
 		}
 
-		h4, h5, mp := walkBinary(l, strict)
+		h4, h5, mp := walkBinary(l)
 		has4 = has4 || h4
 		has5 = has5 || h5
 		maxProblem = max(maxProblem, mp)
@@ -882,7 +878,7 @@ func walkBinary(e *ast.BinaryExpr, strict bool) (has4, has5 bool, maxProblem int
 			break
 		}
 
-		h4, h5, mp := walkBinary(r, strict)
+		h4, h5, mp := walkBinary(r)
 		has4 = has4 || h4
 		has5 = has5 || h5
 		maxProblem = max(maxProblem, mp)
@@ -902,8 +898,8 @@ func walkBinary(e *ast.BinaryExpr, strict bool) (has4, has5 bool, maxProblem int
 	return
 }
 
-func cutoff(e *ast.BinaryExpr, depth int, strict bool) int {
-	has4, has5, maxProblem := walkBinary(e, strict)
+func cutoff(e *ast.BinaryExpr, depth int) int {
+	has4, has5, maxProblem := walkBinary(e)
 	if maxProblem > 0 {
 		return maxProblem + 1
 	}
@@ -1475,11 +1471,7 @@ func (p *printer) binaryExpr(pos token.Pos, x *ast.BinaryExpr, prec1, cutoff, de
 	printBlank := prec < cutoff
 	ws := indent
 	l := parenIfContinued(x.X, x.Op)
-	xOperand := l
-
-	if p.strict() {
-		xOperand = strictOperand(l, prec)
-	}
+	xOperand := shownOperand(l, prec)
 
 	p.expr1(pos, l, prec, depth+diffPrec(xOperand, prec))
 
@@ -1543,7 +1535,7 @@ func (p *printer) expr1(pos token.Pos, expr ast.Expr, prec1, depth int) {
 			depth = 1
 		}
 
-		p.binaryExpr(pos, x, prec1, cutoff(x, depth, p.strict()), depth)
+		p.binaryExpr(pos, x, prec1, cutoff(x, depth), depth)
 	case *ast.KeyValueExpr:
 		p.expr(x.Key)
 		p.setPos(x.Colon)
@@ -1615,26 +1607,7 @@ func (p *printer) expr1(pos token.Pos, expr ast.Expr, prec1, depth int) {
 
 		p.exprLev--
 	case *ast.ParenExpr:
-		if p.strict() {
-			p.strictParenExpr(x, prec1, depth)
-			break
-		}
-
-		if _, hasParens := x.X.(*ast.ParenExpr); hasParens {
-			// don't print parentheses around an already parenthesized expression TODO(gri) consider making this more general and incorporate precedence levels
-			p.expr0(x.X, depth)
-		} else {
-			p.print(token.LPAREN)
-
-			p.exprLev++
-
-			p.expr0(x.X, reduceDepth(depth)) // parentheses undo one level of depth
-
-			p.exprLev--
-
-			p.setPos(x.Rparen)
-			p.print(token.RPAREN)
-		}
+		p.parenExpr(x, prec1, depth)
 	case *ast.SelectorExpr:
 		p.selectorExpr(pos, x, depth, false)
 	case *ast.TypeAssertExpr:
@@ -1705,7 +1678,7 @@ func (p *printer) expr1(pos token.Pos, expr ast.Expr, prec1, depth int) {
 				if x != nil {
 					indexCount++
 
-					if isBinary(x) || p.strict() && isBinary(strictOperand(x, token.LowestPrec)) {
+					if isBinary(shownOperand(x, token.LowestPrec)) {
 						hasBinaries = true
 					}
 				}
@@ -1894,35 +1867,21 @@ func (p *printer) expr0(x ast.Expr, depth int) {
 	p.expr1(x.Pos(), x, token.LowestPrec, depth)
 }
 
-// expr0cc is like expr0 but with special handling if x is in a control clause
-// (header of if, for, or switch statement):
-// - If x is not parenthesized and contains composite literals that require
-// parentheses for disambiguation, x is parenthesized.
-// - If parentheses are not needed and x is not part of a condition (cond not set)
-// existing parentheses are stripped except for the innermost layer (that is the
-// author's intent is preserved).
-// - If parentheses are not needed and x is part of a condition (cond set), all
-// existing parentheses are stripped.
+// expr0cc is like expr0 but with special handling if x is in a control clause (header of if, for, or switch statement). If x contains composite literals that require parentheses for disambiguation, x is printed inside a fresh pair of parentheses, whether or not the source had them: printing the source's own pair through parenExpr could drop a pair the clause still needs, because precedence alone does not see the ambiguity. Otherwise, in a condition (cond set) every layer of parentheses around x as a whole is stripped before printing, and elsewhere x goes through parenExpr as usual, which keeps only the parentheses precedence requires.
 func (p *printer) expr0cc(x ast.Expr, depth int, cond bool) {
 	if p.exprLev < 0 {
 		// in a control clause
-		px, nx := stripParens1(x)
+		_, nx := stripParens1(x)
 		if needsParens(nx, p.strict()) {
-			if px != nil && !p.strict() {
-				// parentheses exist, use them (under strict they could be dropped, so they are introduced below)
-				p.expr1(px.Pos(), px, token.LowestPrec, depth)
-			} else {
-				// no parentheses, introduce them
-				p.print(token.LPAREN)
+			p.print(token.LPAREN)
 
-				p.exprLev++
+			p.exprLev++
 
-				p.expr1(nx.Pos(), nx, token.LowestPrec, depth)
+			p.expr1(nx.Pos(), nx, token.LowestPrec, depth)
 
-				p.exprLev--
+			p.exprLev--
 
-				p.print(token.RPAREN)
-			}
+			p.print(token.RPAREN)
 
 			return
 		}

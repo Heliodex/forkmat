@@ -71,7 +71,7 @@ func lastReturn(body *ast.BlockStmt) *ast.ReturnStmt {
 // redeclares reports whether body declares name anywhere other than in the specs listed in own: as a var, const or type, a parameter or field, or with := or a range clause.
 func redeclares(body *ast.BlockStmt, name string, own map[*ast.ValueSpec]bool) (found bool) {
 	isName := func(e ast.Expr) bool {
-		id, ok := e.(*ast.Ident)
+		id, ok := ast.Unparen(e).(*ast.Ident)
 
 		return ok && id.Name == name
 	}
@@ -184,7 +184,7 @@ func nameResults(fset *token.FileSet, comments []*ast.CommentGroup, ft *ast.Func
 	returned := map[string]bool{}
 
 	for _, e := range ret.Results {
-		id, ok := e.(*ast.Ident)
+		id, ok := ast.Unparen(e).(*ast.Ident)
 		if !ok || returned[id.Name] {
 			return
 		}

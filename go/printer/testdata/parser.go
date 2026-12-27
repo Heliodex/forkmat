@@ -364,7 +364,7 @@ func (p *parser) next0() {
 		case p.tok.IsLiteral():
 			p.printTrace(s, p.lit)
 		case p.tok.IsOperator(), p.tok.IsKeyword():
-			p.printTrace("\"" + s + "\"")
+			p.printTrace(`"` + s + `"`)
 		default:
 			p.printTrace(s)
 		}

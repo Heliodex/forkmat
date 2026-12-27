@@ -41,7 +41,7 @@ func TestIncDecStmts(t *testing.T) {
 		{"one on the left", "x = 1 + x", "="},
 		{"another constant", "x = x + 2", "="},
 		{"another name", "x = y + 1", "="},
-		{"a string", "s = s + \"a\"", "="},
+		{"a string", `s = s + "a"`, "="},
 	}
 
 	for _, tt := range tests {

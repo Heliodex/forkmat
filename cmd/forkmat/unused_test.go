@@ -118,12 +118,12 @@ func TestUnused(t *testing.T) {
 		{
 			name: "a var declaration whose type names a package keeps the package referenced",
 			src: "package p\n\nimport \"time\"\n\nfunc f() {\n\tvar x time.Duration\n}\n",
-			want: "package p import \"time\" func f() { var _ time.Duration }",
+			want: `package p import "time" func f() { var _ time.Duration }`,
 		},
 		{
 			name: "a literal of an imported type keeps the package referenced",
 			src: "package p\n\nimport \"time\"\n\nfunc f() {\n\tx := time.Time{}\n}\n",
-			want: "package p import \"time\" func f() { _ = time.Time{} }",
+			want: `package p import "time" func f() { _ = time.Time{} }`,
 		},
 		{
 			name: "a comma-ok map read that may panic keeps both values",

@@ -346,7 +346,7 @@ func findEnclosingModule(dir string) (string, string) {
 		if data, err := os.ReadFile(filepath.Join(dir, "go.mod")); err == nil {
 			for line := range strings.SplitSeq(string(data), "\n") {
 				if mod, ok := strings.CutPrefix(strings.TrimSpace(line), "module "); ok {
-					return dir, strings.Trim(strings.TrimSpace(mod), "\"")
+					return dir, strings.Trim(strings.TrimSpace(mod), `"`)
 				}
 			}
 

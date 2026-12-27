@@ -20,12 +20,12 @@ func TestCaseListOrder(t *testing.T) {
 		{
 			name: "strings sort alphabetically, before names",
 			switchSrc: "switch k {\ncase Name, \"b\", \"a\":\n}",
-			want: "\"a\",\"b\",Name",
+			want: `"a","b",Name`,
 		},
 		{
 			name: "kinds go nil, booleans, numbers, strings",
 			switchSrc: "switch k {\ncase \"x\", 2, true, nil, false, 1:\n}",
-			want: "nil,false,true,1,2,\"x\"",
+			want: `nil,false,true,1,2,"x"`,
 		},
 		{
 			name: "characters sort among the numbers",

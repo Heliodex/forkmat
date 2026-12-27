@@ -64,7 +64,7 @@ func mustPrint(fset *token.FileSet, f *ast.File) []byte {
 }
 
 func BenchmarkLongExprs(b *testing.B) {
-	for _, n := range []int{1, 5, 10, 100, 1000} {
+	for _, n := range []int{1, 5, 10, 100, 1_000} {
 		src := exprSource(n)
 		fset, f := mustParse(src)
 

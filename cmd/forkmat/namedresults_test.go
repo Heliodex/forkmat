@@ -53,7 +53,7 @@ func TestNamedResults(t *testing.T) {
 		{
 			name: "several vars become several results in return order",
 			src: "package p\n\nfunc f() (int, string) {\n\tvar b string\n\tvar a int\n\ta = 1\n\tb = \"x\"\n\treturn a, b\n}\n",
-			want: "package p func f() (a int, b string) { a = 1 b = \"x\" return }",
+			want: `package p func f() (a int, b string) { a = 1 b = "x" return }`,
 		},
 		{
 			name: "a var with a value is left alone",

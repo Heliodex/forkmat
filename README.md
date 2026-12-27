@@ -440,7 +440,9 @@ The pass needs the object links the parser writes, so it parses the file without
 
 `forkmat -composite` applies the fixes of the `composite` analyzer, which adds field names to an unkeyed literal of an imported struct type, such as `&url.URL{"https", …}`. The analyzer leaves alone a short list of frozen stdlib types, such as `image.Point`, where unkeyed literals are safe.
 
-Both run through the same fix runner as `-modernise`, and `-all` enables both. Each can also be turned on alone.
+It also keys unkeyed literals of struct types declared in the same package (and anonymous struct types), which the analyzer does not reach: `Point{1, 2}` becomes `Point{X: 1, Y: 2}`, nested and elided literals included (`[]Point{{1, 2}}` becomes `[]Point{{X: 1, Y: 2}}`, an embedded field is keyed by its type name). The type checker decides each literal; one that cannot be resolved, already names a field, holds a comment, or has the wrong number of elements is left alone, as is every literal of an imported struct type. Under `-strict` a keyed literal then prints as field initialisation, over several lines.
+
+Both run through the same fix runner as `-modernise` (the analyzer half), and `-all` enables both. Each can also be turned on alone.
 
 ### `-imports`: remove unused imports
 

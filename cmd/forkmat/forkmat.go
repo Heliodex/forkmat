@@ -399,6 +399,11 @@ func formatSource(filename string, src []byte, fragmentOk, fromDisk bool, r *rep
 		zeroValueVars(fileSet, filename, file, typesOf)
 	}
 
+	if *compositeFlag && rewritable {
+		// -composite keys unkeyed literals of this package's struct types, which the composite analyzer does not reach (see structkey.go)
+		keyStructLiterals(file, typesOf)
+	}
+
 	if *mergeCasesFlag && rewritable {
 		mergeCases(fileSet, file)
 	}

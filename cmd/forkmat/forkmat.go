@@ -87,7 +87,7 @@ var (
 	importsFlag = flag.Bool("imports", true, "remove imports that the file does not use; -imports=false keeps them (see unusedimports.go)")
 	inlineFlag = flag.Bool("inline", false, "apply the fixes of the inline analyzer, which inlines calls to functions marked //go:fix inline (see modernise.go)")
 	compositeFlag = flag.Bool("composite", false, "apply the fixes of the composite analyzer, which keys unkeyed composite literals of imported struct types (see modernise.go)")
-	allFlag = flag.Bool("all", false, "enable -strict, -modernise, -vetfix, -inline, -composite, -constants, -unused, -unconvert, -flatten, -namedresults, -wsl, -testnames, -mergecases, -omitcases and -omittypes")
+	allFlag = flag.Bool("all", false, "enable -strict, -s, -modernise, -vetfix, -inline, -composite, -constants, -unused, -unconvert, -flatten, -namedresults, -wsl, -testnames, -mergecases, -omitcases and -omittypes")
 	strict = flag.Bool("strict", false, "lay out code from the AST alone, ignoring the source's line breaks (see go/printer/strict.go)")
 
 	// debugging
@@ -422,7 +422,8 @@ func formatSource(filename string, src []byte, fragmentOk, fromDisk bool, r *rep
 
 	ast.SortImports(fileSet, file)
 
-	if *simplifyAST {
+	// -s simplifies; -all enables it for files the fork's passes may rewrite, so a generated file keeps the standard layout gofmt -s would also leave alone here: an explicit -s still applies to it, as it does upstream
+	if *simplifyAST || *allFlag && rewritable {
 		simplify(file)
 	}
 

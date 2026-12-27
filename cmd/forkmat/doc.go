@@ -82,6 +82,9 @@ When invoked with -s forkmat will make the following source transformations wher
 		s[a:len(s)]
 	will be simplified to:
 		s[a:]
+	where s may be any pure expression, such as t.s[a:len(t.s)].
+
+	A slice expression with a zero lower bound, s[0:b], will be simplified to s[:b].
 
 	A range of the form:
 		for x, _ = range v {...}

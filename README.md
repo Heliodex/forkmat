@@ -47,7 +47,7 @@ go test ./cmd/forkmat      # upstream tests + golden files
 
 The parser for omitted types and the end of smart quotes in doc comments come from the standard library, so they apply when built with go1.28.
 
-`forkmat -all` enables `-strict`, `-modernise`, `-vetfix`, `-inline`, `-composite`, `-constants`, `-unused`, `-unconvert`, `-flatten`, `-namedresults`, `-wsl`, `-testnames`, `-mergecases`, `-omitcases` and `-omittypes` together. Each of them is described below.
+`forkmat -all` enables `-strict`, `-s`, `-modernise`, `-vetfix`, `-inline`, `-composite`, `-constants`, `-unused`, `-unconvert`, `-flatten`, `-namedresults`, `-wsl`, `-testnames`, `-mergecases`, `-omitcases` and `-omittypes` together. Each of them is described below. Under `-all`, `-s` leaves generated files alone like the other passes; an explicit `-s` still applies to them, as it does upstream.
 
 ## Local changes
 

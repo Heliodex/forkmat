@@ -11,12 +11,12 @@ var (
 		s []byte
 	}
 
-	_ = a[0:]
+	_ = a[:]
 	_ = a[1:10]
 	_ = a[2:]
 	_ = a[3:]
 	_ = a[len(a) : len(a)-1]
-	_ = a[0:len(b)]
+	_ = a[:len(b)]
 	_ = a[2:len(a):len(a)]
 
 	_ = a[:]
@@ -27,12 +27,12 @@ var (
 	_ = a[:len(b)]
 	_ = a[:len(a):len(a)]
 
-	_ = s[0:]
+	_ = s[:]
 	_ = s[1:10]
 	_ = s[2:]
 	_ = s[3:]
 	_ = s[len(a) : len(s)-1]
-	_ = s[0:len(b)]
+	_ = s[:len(b)]
 	_ = s[2:len(s):len(s)]
 
 	_ = s[:]
@@ -43,24 +43,24 @@ var (
 	_ = s[:len(b)]
 	_ = s[:len(s):len(s)]
 
-	_ = t.s[0:]
+	_ = t.s[:]
 	_ = t.s[1:10]
-	_ = t.s[2:len(t.s)]
-	_ = t.s[3:len(t.s)]
+	_ = t.s[2:]
+	_ = t.s[3:]
 	_ = t.s[len(a) : len(t.s)-1]
-	_ = t.s[0:len(b)]
+	_ = t.s[:len(b)]
 	_ = t.s[2:len(t.s):len(t.s)]
 
 	_ = t.s[:]
 	_ = t.s[:10]
-	_ = t.s[:len(t.s)]
-	_ = t.s[:len(t.s)]
+	_ = t.s[:]
+	_ = t.s[:]
 	_ = t.s[:len(t.s)-1]
 	_ = t.s[:len(b)]
 	_ = t.s[:len(t.s):len(t.s)]
 )
 
 func _() {
-	s := s[0:]
+	s := s[:]
 	_ = s
 }

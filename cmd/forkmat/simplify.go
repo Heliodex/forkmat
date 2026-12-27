@@ -2,7 +2,9 @@ package main
 
 import (
 	"go/ast"
+	"go/constant"
 	"go/token"
+	"go/types"
 	"reflect"
 )
 
@@ -110,7 +112,7 @@ func (s simplifier) Visit(node ast.Node) ast.Visitor {
 			return nil
 		}
 	case *ast.SliceExpr:
-		// a slice expression of the form: s[a:len(s)] can be simplified to: s[a:] if s is "simple enough" (for now we only accept identifiers)
+		// s[a:len(s)] can be simplified to s[a:], and s[0:b] to s[:b].
 		//
 		// Note: This may not be correct because len may have been redeclared in
 		//       the same package. However, this is extremely unlikely and so far
@@ -118,32 +120,32 @@ func (s simplifier) Visit(node ast.Node) ast.Visitor {
 		//       has never come up, so let's keep it working as is (see also #15153).
 		//
 		// Also note that this code used to use go/ast's object tracking, which was removed in exchange for go/parser.Mode.SkipObjectResolution. False positives are extremely unlikely as described above, and go/ast's object tracking is incomplete in any case.
-		if n.Max != nil {
-			// - 3-index slices always require the 2nd and 3rd index
-			break
-		}
-
-		// Parentheses are stripped wherever they are, because the printer drops the ones precedence does not need: looking only at the bare forms would leave a[3:(len(a))] for a second run to simplify.
-		if s, _ := ast.Unparen(n.X).(*ast.Ident); s != nil {
-			// the array/slice object is a single identifier
+		//
+		// Parentheses are stripped wherever they are considered, because the printer drops the ones precedence does not need: looking only at the bare forms would leave a[3:(len(a))] for a second run to simplify.
+		if n.Max == nil && n.High != nil {
+			// a 3-index slice always requires its high index, so only a 2-index slice can drop the len(s) bound
 			if call, _ := ast.Unparen(n.High).(*ast.CallExpr); call != nil && len(call.Args) == 1 && !call.Ellipsis.IsValid() {
 				// the high expression is a function call with a single argument
 				if fun, _ := ast.Unparen(call.Fun).(*ast.Ident); fun != nil && fun.Name == "len" {
-					// the function called is "len"
-					if arg, _ := ast.Unparen(call.Args[0]).(*ast.Ident); arg != nil && arg.Name == s.Name {
-						// the len argument is the array/slice object
+					// the function called is "len": the bound goes when its argument is the sliced expression itself. The base is evaluated again by the len call in the source, so the two spellings must match and the base must be pure (no calls or receives), or the simplification would repeat or drop an effect: t.s[2:len(t.s)] simplifies, f()[2:len(f())] does not.
+					base := ast.Unparen(n.X)
+					arg := ast.Unparen(call.Args[0])
+
+					if pureExpr(base, false) && types.ExprString(base) == types.ExprString(arg) {
 						n.High = nil
 					}
 				}
 			}
 		}
-		// Note: We could also simplify slice expressions of the form s[0:b] to s[:b]
-		//       but we leave them as is since sometimes we want to be very explicit
-		//       about the lower bound.
-		// An example where the 0 helps:
-		//       x, y, z := b[0:2], b[2:4], b[4:6]
-		// An example where it does not:
-		//       x, y := b[:n], b[n:]
+
+		// A zero lower bound is written as no lower bound: s[0:b] is s[:b], in a 3-index slice as well. The bound that usually makes the 0 worth writing, a written range starting at the beginning such as b[0:2], b[2:4], is written the same way then: b[:2], b[2:4].
+		if n.Low != nil {
+			if lit, ok := ast.Unparen(n.Low).(*ast.BasicLit); ok && lit.Kind == token.INT {
+				if v := constant.MakeFromLiteral(lit.Value, lit.Kind, 0); v.Kind() == constant.Int && constant.Sign(v) == 0 {
+					n.Low = nil
+				}
+			}
+		}
 	case *ast.RangeStmt:
 		// - a range of the form: for x, _ = range v {...}
 		// can be simplified to: for x = range v {...}

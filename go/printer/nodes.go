@@ -1439,11 +1439,11 @@ func (p *printer) fieldList(fields *ast.FieldList, isStruct, isIncomplete bool) 
 //
 //  1. If there is a binary operator with a right side unary operand that would clash without a space, the cutoff must be (in order):
 //
-//     /*	6
-//     &&	6
-//     &^	6
-//     ++	5
-//     --	5
+//     /* 6
+//     && 6
+//     &^ 6
+//     ++ 5
+//     -- 5
 //
 //     (Comparison operators always have spaces around them.)
 //

@@ -67,8 +67,8 @@ func formatDocComment(list []*ast.Comment) []*ast.Comment {
 		if !strings.Contains(text, "\n") || allStars(text) {
 			// Single-line /* .. */ comment in doc comment position, or multiline old-style comment like
 			//	/*
-			// 	 * Comment
-			// 	 * text here. */
+			//   * Comment
+			//   * text here. */
 			// Should not happen, since it will not work well as a doc comment, but if it does, just ignore: reformatting it will only make the situation worse.
 			return list
 		}

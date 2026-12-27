@@ -980,6 +980,94 @@ func (p *printer) strictFields(list []*ast.Field) []*ast.Field {
 	return out
 }
 
+// sortedStructTag returns lit with the keys of its struct tag sorted alphabetically, each key with its value as written, or lit itself when the tag does not parse as key:"value" pairs (see reflect.StructTag). The sort is stable, so a repeated key keeps its relative order and a lookup still finds the same first value. A tag spelled with double quotes stays double-quoted; a raw tag becomes a double-quoted string when a value holds a backquote.
+func sortedStructTag(lit *ast.BasicLit) *ast.BasicLit {
+	s, err := strconv.Unquote(lit.Value)
+	if err != nil {
+		return lit
+	}
+
+	type pair struct {
+		key, text string
+	}
+
+	var pairs []pair
+
+	for i := 0; i < len(s); {
+		for i < len(s) && s[i] == ' ' {
+			i++
+		}
+
+		if i >= len(s) {
+			break
+		}
+
+		start := i
+
+		for i < len(s) && s[i] > ' ' && s[i] != ':' && s[i] != '"' && s[i] != 0x7f {
+			i++
+		}
+
+		if i == start || i+1 >= len(s) || s[i] != ':' || s[i+1] != '"' {
+			return lit // malformed: no key, or no quoted value after it
+		}
+
+		key := s[start:i]
+		i++ // the colon
+
+		j := i + 1
+
+		for j < len(s) && s[j] != '"' {
+			if s[j] == '\\' {
+				j++
+			}
+
+			j++
+		}
+
+		if j >= len(s) {
+			return lit // malformed: unterminated value
+		}
+
+		pairs = append(pairs, pair{key, s[start : j+1]})
+		i = j + 1
+	}
+
+	if len(pairs) < 2 {
+		return lit
+	}
+
+	slices.SortStableFunc(pairs, func(a, b pair) int {
+		return strings.Compare(a.key, b.key)
+	})
+
+	texts := make([]string, len(pairs))
+
+	for i, pr := range pairs {
+		texts[i] = pr.text
+	}
+
+	joined := strings.Join(texts, " ")
+
+	var value string
+
+	if lit.Value[0] == '`' && !strings.Contains(joined, "`") {
+		value = "`" + joined + "`"
+	} else {
+		value = strconv.Quote(joined)
+	}
+
+	if value == lit.Value {
+		return lit
+	}
+
+	return &ast.BasicLit{
+		ValuePos: lit.ValuePos,
+		Kind: lit.Kind,
+		Value: value,
+	}
+}
+
 // strictFitsOneLine reports whether a composite literal is printed on one line under StrictLayout: it holds no comment that must stand on a line of its own, and its type and elements each fit, with the whole literal within strictMaxSize. A literal that initialises fields by name (T{X: 1}) is never on one line, unless its type is a map type, whose keys are not fields.
 func (p *printer) strictFitsOneLine(x *ast.CompositeLit) bool {
 	if x.Incomplete || p.breakingCommentIn(x.Lbrace, x.Rbrace) {

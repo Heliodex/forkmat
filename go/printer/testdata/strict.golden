@@ -311,6 +311,15 @@ func zeroResult() (x int) {
 	return x
 }
 
+// Struct tag keys are sorted alphabetically, each with its value as written.
+// A malformed tag is left alone, and a repeated key keeps its order.
+type tagged struct {
+	B int `db:"b" json:"b,omitempty" xml:"b"`
+	A int `db:"a" json:"a"`
+	C int "json:foo"
+	D int `db:"d" json:"d" json:"d2"`
+}
+
 // Consecutive var specs of one type and no values share one line. A spec
 // with a value, or with a comment, is kept apart.
 var (

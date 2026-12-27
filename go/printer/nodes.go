@@ -1346,7 +1346,12 @@ func (p *printer) fieldList(fields *ast.FieldList, isStruct, isIncomplete bool) 
 
 			if f.Tag != nil {
 				p.print(sep)
-				p.expr(f.Tag)
+
+				if p.strict() {
+					p.expr(sortedStructTag(f.Tag))
+				} else {
+					p.expr(f.Tag)
+				}
 			}
 
 			p.setComment(f.Comment)

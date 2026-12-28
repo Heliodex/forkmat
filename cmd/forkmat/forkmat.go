@@ -395,6 +395,11 @@ func formatSource(filename string, src []byte, fragmentOk, fromDisk bool, r *rep
 	}
 
 	if *strict && rewritable {
+		// -strict folds if c { return true } and return false into return c (see boolreturn.go)
+		foldBoolReturns(fileSet, file, typesOf)
+	}
+
+	if *strict && rewritable {
 		// -strict writes variables declared with a zero value as var declarations without one (see zerovars.go)
 		zeroValueVars(fileSet, filename, file, typesOf)
 	}

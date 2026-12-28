@@ -51,16 +51,15 @@ var (
 	orderedFiles memo[string, *ast.File]
 )
 
-// commentsKeepOrder reports whether the comments inside the clauses of list stay in their clauses once the clauses are in that order. The printer writes a comment before the first token that follows it in the source, so a comment is misplaced when a clause printed before its clause comes later in the source.
+// commentsKeepOrder reports whether the comments inside the clauses of list stay in their clauses once the clauses are in that order. The printer writes a comment before the first token that follows it in the source, so a comment is misplaced when a clause printed before its clause comes later in the source. The list may hold the clauses of a switch, a type switch or a select.
 func commentsKeepOrder(list []ast.Stmt, comments []*ast.CommentGroup) bool {
 	for p, s := range list {
-		cl := s.(*ast.CaseClause)
-		if !commentIn(comments, cl.Pos(), cl.End()) {
+		if !commentIn(comments, s.Pos(), s.End()) {
 			continue
 		}
 
 		for _, before := range list[:p] {
-			if before.Pos() > cl.Pos() {
+			if before.Pos() > s.Pos() {
 				return false
 			}
 		}
@@ -149,12 +148,36 @@ func declaredNames(scope ast.Node) map[string]bool {
 	return names
 }
 
-// defaultLast moves the default clause of body to the end of the switch. The default runs only when no case matches, wherever it is written, so the move changes nothing. It is left in place when a fallthrough would change: when the default ends in one, or when the clause before it does, since that clause would then run a different clause.
+// isDefaultClause reports whether s is the default clause of a switch, a type switch or a select.
+func isDefaultClause(s ast.Stmt) bool {
+	switch cl := s.(type) {
+	case *ast.CaseClause:
+		return cl.List == nil
+	case *ast.CommClause:
+		return cl.Comm == nil
+	}
+
+	return false
+}
+
+// clauseBody returns the body of a clause of a switch, a type switch or a select.
+func clauseBody(s ast.Stmt) []ast.Stmt {
+	switch cl := s.(type) {
+	case *ast.CaseClause:
+		return cl.Body
+	case *ast.CommClause:
+		return cl.Body
+	}
+
+	return nil
+}
+
+// defaultLast moves the default clause of body to the end of the switch or select. The default runs only when no other clause does, wherever it is written, so the move changes nothing; in a select it also evaluates nothing, and the other clauses keep their order and so their evaluation order. It is left in place when a fallthrough would change: when the default ends in one, or when the clause before it does, since that clause would then run a different clause. A select has no fallthrough, so the check is inert there.
 func defaultLast(body *ast.BlockStmt, comments []*ast.CommentGroup) {
 	at := -1
 
 	for i, cl := range body.List {
-		if cl.(*ast.CaseClause).List == nil {
+		if isDefaultClause(cl) {
 			at = i
 		}
 	}
@@ -163,7 +186,7 @@ func defaultLast(body *ast.BlockStmt, comments []*ast.CommentGroup) {
 		return
 	}
 
-	if endsInFallthrough(body.List[at].(*ast.CaseClause).Body) || at > 0 && endsInFallthrough(body.List[at-1].(*ast.CaseClause).Body) {
+	if endsInFallthrough(clauseBody(body.List[at])) || at > 0 && endsInFallthrough(clauseBody(body.List[at-1])) {
 		return
 	}
 
@@ -808,6 +831,8 @@ func switchCaseOrderSource(filename string, src []byte, file *ast.File) {
 			case *ast.TypeSwitchStmt:
 				defaultLast(s.Body, file.Comments)
 				reorderTypeSwitchCases(s.Body, typeExprs, file.Comments)
+			case *ast.SelectStmt:
+				defaultLast(s.Body, file.Comments)
 			}
 
 			return true

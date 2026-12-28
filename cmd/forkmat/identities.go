@@ -158,7 +158,7 @@ func mayIdentities(file *ast.File) (found bool) {
 		switch x := n.(type) {
 		case *ast.BinaryExpr:
 			if x.Op == token.EQL || x.Op == token.NEQ || x.Op == token.LAND || x.Op == token.LOR {
-				found = isName(x.X, "true", "false", "nil") || isName(x.Y, "true", "false", "nil")
+				found = found || isName(x.X, "true", "false", "nil") || isName(x.Y, "true", "false", "nil")
 			}
 		case *ast.UnaryExpr:
 			if x.Op == token.NOT {

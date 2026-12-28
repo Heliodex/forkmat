@@ -263,7 +263,9 @@ func mayMinMax(file *ast.File) (found bool) {
 
 		switch cond.Op {
 		case token.LSS, token.LEQ, token.GTR, token.GEQ:
-			_, found = singleReturnExpr(ifs.Body)
+			if _, ok := singleReturnExpr(ifs.Body); ok {
+				found = true
+			}
 		}
 
 		return !found

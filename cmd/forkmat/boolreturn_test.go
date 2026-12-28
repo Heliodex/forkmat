@@ -109,6 +109,11 @@ func TestFoldBoolReturns(t *testing.T) {
 			want: "if x { return true } return false",
 		},
 		{
+			name: "a fold followed by a non-literal branch still folds",
+			src: "package p\n\nfunc f(x bool) bool {\n\tif x {\n\t\treturn true\n\t}\n\treturn false\n}\n\nfunc g(y, z bool) bool {\n\tif y {\n\t\treturn z\n\t}\n\treturn false\n}\n",
+			want: "func f(x bool) bool { return x }",
+		},
+		{
 			name: "inside a case clause",
 			src: "package p\n\nfunc f(x bool) bool {\n\tswitch x {\n\tcase true:\n\t\tif x {\n\t\t\treturn false\n\t\t}\n\t\treturn true\n\t}\n\treturn false\n}\n",
 			want: "case true: return !x } return false",

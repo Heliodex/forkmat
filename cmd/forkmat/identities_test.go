@@ -88,6 +88,11 @@ func TestBoolIdentities(t *testing.T) {
 			src: "package p\n\nfunc f(x, y bool) bool {\n\t_ = (x && y) == true\n\t_ = !!(x || y)\n\treturn x\n}\n",
 			want: "package p func f(x, y bool) bool { _ = x && y _ = x || y return x }",
 		},
+		{
+			name: "an identity followed by a plain comparison still folds",
+			src: "package p\n\nfunc f(x, y bool) bool {\n\t_ = x == true\n\t_ = x == y\n\treturn x\n}\n",
+			want: "package p func f(x, y bool) bool { _ = x _ = x == y return x }",
+		},
 	}
 
 	for _, tt := range tests {

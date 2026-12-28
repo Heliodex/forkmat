@@ -50,6 +50,12 @@ func TestFoldMinMax(t *testing.T) {
 			want: "func f(a, b int) int { return min(a, b) }",
 		},
 		{
+			name: "a fold followed by a plain comparison still folds",
+			src: "package p\n\nfunc f(a, b int) int {\n\tif a < b {\n\t\treturn a\n\t}\n\treturn b\n}\n\nfunc g(a, b, c int) int {\n\tif a < b {\n\t\treturn c\n\t}\n\treturn b\n}\n",
+			goVersion: "go1.21",
+			want: "func f(a, b int) int { return min(a, b) }",
+		},
+		{
 			name: "less than returning the larger",
 			src: "package p\n\nfunc f(a, b int) int {\n\tif a < b {\n\t\treturn b\n\t}\n\treturn a\n}\n",
 			goVersion: "go1.21",

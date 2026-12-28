@@ -165,7 +165,7 @@ func mayBoolReturns(file *ast.File) (found bool) {
 		}
 
 		id, isIdent := ast.Unparen(ret.Results[0]).(*ast.Ident)
-		found = isIdent && (id.Name == "true" || id.Name == "false")
+		found = found || isIdent && (id.Name == "true" || id.Name == "false")
 
 		return !found
 	})

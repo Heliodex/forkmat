@@ -92,7 +92,7 @@ func _() {
 
 	// test case for issue 8021
 	// want:
-	//  ([]bool{})[([]int{})[((1)+(((1)+((((1)*(((1)+(1))+(1)))+(1))*(1)))+(1)))]]
+	// ([]bool{})[([]int{})[((1)+(((1)+((((1)*(((1)+(1))+(1)))+(1))*(1)))+(1)))]]
 	_ = ([]bool{})[([]int{})[1+(1+(1*(1+1+1)+1)*1+1)]]
 
 	// the parser does not restrict expressions that may appear as statements

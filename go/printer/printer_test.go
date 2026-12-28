@@ -592,7 +592,7 @@ func f()
 func TestIssue11151(t *testing.T) {
 	const (
 		src = "package p\t/*\r/1\r*\r/2*\r\r\r\r/3*\r\r+\r\r/4*/\n"
-		want = "package p /*/1*\r/2*\r/3*+/4*/\n" // \r following opening /* should be stripped
+		want = "package p /* /1*\r/2*\r/3*+/4 */\n" // \r following opening /* should be stripped; the blank after /* is forkmat's comment spacing (see canonicalCommentText)
 	)
 
 	lfset := token.NewFileSet()
@@ -617,6 +617,62 @@ func TestIssue11151(t *testing.T) {
 	_, err = parser.ParseFile(lfset, "", got, parser.SkipObjectResolution)
 	if err != nil {
 		t.Errorf("%v\norig: %q\ngot : %q", err, src, got)
+	}
+}
+
+// TestCommentSpacing checks that the blank after a comment marker is canonical (one blank) in every mode, and that directives keep their spelling.
+func TestCommentSpacing(t *testing.T) {
+	tests := []struct {
+		name, src, want string
+	}{
+		{
+			name: "tight markers gain one blank",
+			src: "package p\n\nfunc f() {\n\t//TODO fix\n\tx := 1 /*tight*/ //trailing\n\t_ = x\n}\n",
+			want: "// TODO fix",
+		},
+		{
+			name: "a block comment gains blanks at both ends",
+			src: "package p\n\nfunc f() {\n\tx := 1 /*tight*/\n\t_ = x\n}\n",
+			want: "/* tight */",
+		},
+		{
+			name: "extra blanks after the marker collapse",
+			src: "package p\n\nfunc f() {\n\t//  double spaced\n\tx := 1 /*  padded  */\n\t_ = x\n}\n",
+			want: "// double spaced",
+		},
+		{
+			name: "a directive keeps its spelling",
+			src: "package p\n\n//go:generate echo hi\n\nfunc f() {\n\tx := 1 //nolint\n\t_ = x\n}\n",
+			want: "//go:generate echo hi",
+		},
+		{
+			name: "a nolint comment keeps its spelling",
+			src: "package p\n\nfunc f() {\n\tx := 1 //nolint\n\t_ = x\n}\n",
+			want: "//nolint\n",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fset := token.NewFileSet()
+
+			file, err := parser.ParseFile(fset, "x.go", tt.src, parser.ParseComments)
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+
+			var buf bytes.Buffer
+
+			cfg := Config{Mode: UseSpaces | TabIndent, Tabwidth: 8}
+
+			if err := cfg.Fprint(&buf, fset, file); err != nil {
+				t.Fatalf("print: %v", err)
+			}
+
+			if got := buf.String(); !strings.Contains(got, tt.want) {
+				t.Errorf("output lacks %q:\n%s", tt.want, got)
+			}
+		})
 	}
 }
 

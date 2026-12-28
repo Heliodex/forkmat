@@ -163,10 +163,10 @@ const (
 
 var (
 	// Design note: It is tempting to eliminate extra blanks occurring in
-	//              whitespace in this function as it could simplify some
-	//              of the blanks logic in the node printing functions.
-	//              However, this would mess up any formatting done by
-	//              the tabwriter.
+	// whitespace in this function as it could simplify some
+	// of the blanks logic in the node printing functions.
+	// However, this would mess up any formatting done by
+	// the tabwriter.
 
 	aNewline = []byte("\n")
 	printerPool = sync.Pool{
@@ -929,20 +929,12 @@ func trimRight(s string) string {
 	return strings.TrimRightFunc(s, unicode.IsSpace)
 }
 
-// canonicalCommentText returns text with its tabs replaced by blanks, so a comment looks the same at every tab stop: a tab in a comment otherwise survives into the output and renders at whatever tab stop its column happens to reach. Directives keep their text exactly, as does a //-style comment starting with a tab, which is a code line of a doc comment and would stop being one with a blank in its place. A /*-style comment over several lines keeps its tabs, since they are usually the alignment of the code or text it holds, such as a cgo preamble.
-func canonicalCommentText(text string) string {
-	switch {
-	case !strings.Contains(text, "\t"):
-		return text
-	case strings.HasPrefix(text, "//"):
-		if strings.HasPrefix(text, "//\t") || isDirective(text[2:]) || constraint.IsGoBuild(text) || constraint.IsPlusBuild(text) {
-			return text
-		}
-	case strings.Contains(text, "\n"):
+// collapseTabRuns returns text with each run of tabs replaced by one blank: the alignment a run made is gone with the columns it aligned to.
+func collapseTabRuns(text string) string {
+	if !strings.Contains(text, "\t") {
 		return text
 	}
 
-	// a run of tabs becomes one blank: the alignment it made is gone with the columns it aligned to
 	var b strings.Builder
 
 	b.Grow(len(text))
@@ -965,6 +957,41 @@ func canonicalCommentText(text string) string {
 	}
 
 	return b.String()
+}
+
+// canonicalCommentText returns text in canonical form: one blank after the comment marker (before and after the text of a /*-style comment on one line), and tabs replaced by blanks (see collapseTabRuns), so a comment looks the same however it was spaced and at every tab stop. Directives keep their text exactly: a //go:generate line, a build constraint, a //line directive, a //gofmt test marker, and //nolint, which tools of that spelling look for. So does a //-style comment starting with a tab, which is a code line of a doc comment and would stop being one with a blank in its place, and a line of slashes alone. A /*-style comment over several lines is kept as written, since its spacing is usually the alignment of the code or text it holds, such as a cgo preamble.
+func canonicalCommentText(text string) string {
+	if strings.HasPrefix(text, "//") {
+		rest := text[2:]
+
+		if rest == "" || strings.HasPrefix(rest, "\t") || strings.HasPrefix(text, "////") || isDirective(rest) || constraint.IsGoBuild(text) || constraint.IsPlusBuild(text) || strings.HasPrefix(rest, "+build") || rest == "nolint" || strings.HasPrefix(rest, "nolint:") || rest == "gofmt" || strings.HasPrefix(rest, "gofmt ") || strings.HasPrefix(rest, "gofmt\t") {
+			return text
+		}
+
+		trimmed := strings.TrimLeft(rest, " \t")
+		if trimmed == "" {
+			return "//"
+		}
+
+		return collapseTabRuns("// " + trimmed)
+	}
+
+	if strings.Contains(text, "\n") {
+		return text
+	}
+
+	// a /*-style comment on one line: one blank between the markers and the text
+	trimmed := strings.Trim(text[2:len(text)-2], " \t")
+
+	if trimmed == "" {
+		return "/**/"
+	}
+
+	if strings.Trim(trimmed, "*") == "" {
+		return text // a line of stars
+	}
+
+	return "/* " + collapseTabRuns(trimmed) + " */"
 }
 
 func (p *printer) writeComment(comment *ast.Comment) {

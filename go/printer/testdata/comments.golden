@@ -591,7 +591,7 @@ func _() {
 // Test cases from issue 1542:
 // Comments must not be placed before commas and cause invalid programs.
 func _() {
-	var a = []int{1, 2 /*jasldf*/}
+	var a = []int{1, 2 /* jasldf */}
 	_ = a
 }
 

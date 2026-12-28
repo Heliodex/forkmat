@@ -1275,6 +1275,59 @@ func strictText(t *testing.T, src string) string {
 	return buf.String()
 }
 
+// TestStrictImportGroups checks that StrictLayout sorts imports into three groups when Config.OwnModule is set: standard library, other external, and the file's own module.
+func TestStrictImportGroups(t *testing.T) {
+	tests := []struct {
+		name, src, own, want string
+	}{
+		{
+			name: "own module is a third group",
+			src: "package p\n\nimport (\n\t\"example.com/me/proj/pkg\"\n\t\"strings\"\n\t\"example.com/other/lib\"\n\t\"fmt\"\n\t\"example.com/me/proj\"\n)\n\nvar _, _ = fmt.Sprint, strings.Contains\nvar _, _, _ = pkg.X, lib.Y, proj.Z\n",
+			own: "example.com/me/proj",
+			want: "import (\n\t\"fmt\"\n\t\"strings\"\n\n\t\"example.com/other/lib\"\n\n\t\"example.com/me/proj\"\n\t\"example.com/me/proj/pkg\"\n)",
+		},
+		{
+			name: "a module without a dot is not standard library",
+			src: "package p\n\nimport (\n\t\"forkmat/internal/diff\"\n\t\"fmt\"\n)\n\nvar _ = fmt.Sprint\nvar _ = diff.X\n",
+			own: "forkmat",
+			want: "\"fmt\"\n\n\t\"forkmat/internal/diff\"",
+		},
+		{
+			name: "without an own module there are two groups",
+			src: "package p\n\nimport (\n\t\"example.com/me/proj/pkg\"\n\t\"fmt\"\n)\n\nvar _ = fmt.Sprint\nvar _ = pkg.X\n",
+			own: "",
+			want: "\"fmt\"\n\n\t\"example.com/me/proj/pkg\"",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fset := token.NewFileSet()
+
+			file, err := parser.ParseFile(fset, "x.go", tt.src, parser.ParseComments)
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+
+			var buf bytes.Buffer
+
+			cfg := Config{
+				Mode: UseSpaces | TabIndent | StrictLayout,
+				Tabwidth: 8,
+				OwnModule: tt.own,
+			}
+
+			if err := cfg.Fprint(&buf, fset, file); err != nil {
+				t.Fatalf("print: %v", err)
+			}
+
+			if got := buf.String(); !strings.Contains(got, tt.want) {
+				t.Errorf("output lacks %q:\n%s", tt.want, got)
+			}
+		})
+	}
+}
+
 // TestStrictBinaryExprIndent checks that a condition broken by a comment indents its right operand, as it does without StrictLayout.
 func TestStrictBinaryExprIndent(t *testing.T) {
 	tests := []struct {

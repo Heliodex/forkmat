@@ -2480,8 +2480,8 @@ func (p *printer) genDecl(d *ast.GenDecl) {
 							gap := 1
 
 							if d.Tok == token.IMPORT {
-								// standard library packages are a group of their own
-								if prev, cur := mustBe[*ast.ImportSpec](specs[i-1]), mustBe[*ast.ImportSpec](s); stdImport(prev) != stdImport(cur) {
+								// each import group is of its own: standard library, other external, and the file's own module
+								if prev, cur := mustBe[*ast.ImportSpec](specs[i-1]), mustBe[*ast.ImportSpec](s); importGroup(prev, p.OwnModule) != importGroup(cur, p.OwnModule) {
 									gap = 2
 								}
 							} else if p.printsLines(specs[i-1]) || p.printsLines(s) {

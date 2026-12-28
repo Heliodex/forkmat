@@ -20,6 +20,20 @@ func importSortOf(t *testing.T, src string) string {
 	return string(sortImportBlocks(fset, file, []byte(src)))
 }
 
+// importSortOwnOf returns src with the import sorting pass applied for a file of the module own.
+func importSortOwnOf(t *testing.T, src, own string) string {
+	t.Helper()
+
+	fset := token.NewFileSet()
+
+	file, err := parser.ParseFile(fset, "x.go", src, parser.ParseComments)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+
+	return string(sortImportBlocksOwn(fset, file, []byte(src), own))
+}
+
 func TestImportSortBlocks(t *testing.T) {
 	tests := []struct {
 		name, src, want string
@@ -59,6 +73,39 @@ func TestImportSortBlocks(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := importSortOf(t, tt.src); got != tt.want {
+				t.Errorf("got:\n%s\nwant:\n%s", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestImportSortOwnModule(t *testing.T) {
+	tests := []struct {
+		name, src, own, want string
+	}{
+		{
+			name: "own module packages form a third group",
+			src: "package p\n\nimport (\n\t\"example.com/me/proj/pkg\"\n\t\"strings\"\n\t\"example.com/other/lib\"\n\t// doc for fmt\n\t\"fmt\"\n\t\"example.com/me/proj\" // the root\n)\n",
+			own: "example.com/me/proj",
+			want: "package p\n\nimport (\n\t// doc for fmt\n\t\"fmt\"\n\t\"strings\"\n\n\t\"example.com/other/lib\"\n\n\t\"example.com/me/proj\" // the root\n\t\"example.com/me/proj/pkg\"\n)\n",
+		},
+		{
+			name: "a module without a dot is not standard library",
+			src: "package p\n\nimport (\n\t\"forkmat/internal/diff\"\n\t\"fmt\"\n\t\"example.com/other/lib\"\n)\n",
+			own: "forkmat",
+			want: "package p\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/other/lib\"\n\n\t\"forkmat/internal/diff\"\n)\n",
+		},
+		{
+			name: "no own module keeps two groups",
+			src: "package p\n\nimport (\n\t\"example.com/me/proj/pkg\"\n\t\"fmt\"\n)\n",
+			own: "",
+			want: "package p\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/me/proj/pkg\"\n)\n",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := importSortOwnOf(t, tt.src, tt.own); got != tt.want {
 				t.Errorf("got:\n%s\nwant:\n%s", got, tt.want)
 			}
 		})

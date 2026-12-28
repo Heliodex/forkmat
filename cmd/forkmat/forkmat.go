@@ -453,6 +453,9 @@ func formatSource(filename string, src []byte, fragmentOk, fromDisk bool, r *rep
 		mode &^= printer.StrictLayout
 	}
 
+	// the file's own module, for the third import group under StrictLayout (see printer.Config.OwnModule)
+	_, ownModule := enclosingModule(filepath.Dir(filename))
+
 	if *wslFlag && rewritable && mode&printer.StrictLayout != 0 {
 		// -wsl prints the file again with the blank lines that the wsl linter asks for (see wsl.go)
 		return wslLayout(filename, func(blank map[int]bool) ([]byte, error) {
@@ -460,6 +463,7 @@ func formatSource(filename string, src []byte, fragmentOk, fromDisk bool, r *rep
 				Mode: mode,
 				Tabwidth: tabWidth,
 				StmtBlank: blank,
+				OwnModule: ownModule,
 			})
 		})
 	}
@@ -467,6 +471,7 @@ func formatSource(filename string, src []byte, fragmentOk, fromDisk bool, r *rep
 	res, err := format(fileSet, file, sourceAdj, indentAdj, src, {
 		Mode: mode,
 		Tabwidth: tabWidth,
+		OwnModule: ownModule,
 	})
 	if err != nil {
 		return nil, err

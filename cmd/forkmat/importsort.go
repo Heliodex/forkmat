@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"go/ast"
 	"go/token"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,20 +15,28 @@ type importSegment struct {
 	text []byte // the lines of the spec, without a trailing newline
 	lo int // the offset of the first line of text
 	hi int // the offset just past the last line of text, at its newline or the end of the source
-	std bool // whether its path is a standard library package
+	group int // 0 for a standard library package, 1 for another external package, 2 for a package of the file's own module
 	path string
 	name string // the explicit name of the spec, or "" if it has none
 }
 
-// importIsStd reports whether path names a standard library package: the first element of its path has no dot.
-func importIsStd(path string) bool {
+// importGroup returns the import group of path: 0 for a standard library package (the first element of its path has no dot), 1 for another external package, and 2 for a package of the module own, when own is set. Own is tested first, since a module path such as forkmat/... has no dot in its first element and would otherwise count as standard library.
+func importGroup(path, own string) int {
+	if own != "" && (path == own || strings.HasPrefix(path, own+"/")) {
+		return 2
+	}
+
 	first, _, _ := strings.Cut(path, "/")
 
-	return !strings.Contains(first, ".")
+	if !strings.Contains(first, ".") {
+		return 0
+	}
+
+	return 1
 }
 
 // importSegmentOf returns the segment of s in layout l, and reports false when sorting it could not move it whole: when it shares a line with the spec before it, whose end is endPrev.
-func importSegmentOf(l layout, s *ast.ImportSpec, endPrev token.Pos) (importSegment, bool) {
+func importSegmentOf(l layout, s *ast.ImportSpec, endPrev token.Pos, own string) (importSegment, bool) {
 	start := s.Pos()
 
 	if s.Doc != nil {
@@ -75,7 +84,7 @@ func importSegmentOf(l layout, s *ast.ImportSpec, endPrev token.Pos) (importSegm
 		text: text,
 		lo: lo,
 		hi: hiOff,
-		std: importIsStd(path),
+		group: importGroup(path, own),
 		path: path,
 		name: name,
 	}, true
@@ -106,8 +115,8 @@ func importHasFreeComment(file *ast.File, d *ast.GenDecl) bool {
 	return false
 }
 
-// importBlockEdit returns the edit that sorts the specs of the import declaration d in layout l into standard library packages first and the rest after them, each group with no blank lines inside it and one between the groups. Each spec moves with the lines of its doc and trailing comments. It reports false when the declaration is not a parenthesized block, holds a free comment, or has a spec sharing a line with its neighbour.
-func importBlockEdit(l layout, file *ast.File, d *ast.GenDecl) (edit, bool) {
+// importBlockEdit returns the edit that sorts the specs of the import declaration d in layout l into standard library packages first, then other external packages, then packages of the module own, each group with no blank lines inside it and one between the groups. Each spec moves with the lines of its doc and trailing comments. It reports false when the declaration is not a parenthesized block, holds a free comment, or has a spec sharing a line with its neighbour.
+func importBlockEdit(l layout, file *ast.File, d *ast.GenDecl, own string) (edit, bool) {
 	if !d.Lparen.IsValid() || len(d.Specs) < 2 || importHasFreeComment(file, d) {
 		return edit{}, false
 	}
@@ -118,7 +127,7 @@ func importBlockEdit(l layout, file *ast.File, d *ast.GenDecl) (edit, bool) {
 	)
 
 	for _, sp := range d.Specs {
-		seg, ok := importSegmentOf(l, sp.(*ast.ImportSpec), endPrev)
+		seg, ok := importSegmentOf(l, sp.(*ast.ImportSpec), endPrev, own)
 		if !ok {
 			return edit{}, false
 		}
@@ -134,8 +143,8 @@ func importBlockEdit(l layout, file *ast.File, d *ast.GenDecl) (edit, bool) {
 	sorted := slices.Clone(segments)
 
 	slices.SortStableFunc(sorted, func(a, b importSegment) int {
-		if a.std != b.std {
-			if a.std {
+		if a.group != b.group {
+			if a.group < b.group {
 				return -1
 			}
 
@@ -155,7 +164,7 @@ func importBlockEdit(l layout, file *ast.File, d *ast.GenDecl) (edit, bool) {
 		if i > 0 {
 			text = append(text, '\n')
 
-			if seg.std != sorted[i-1].std {
+			if seg.group != sorted[i-1].group {
 				text = append(text, '\n')
 			}
 		}
@@ -178,8 +187,20 @@ func importBlockEdit(l layout, file *ast.File, d *ast.GenDecl) (edit, bool) {
 	}, true
 }
 
-// sortImportBlocks sorts the specs of each import block of the file into standard library packages first and the rest after them, moving each spec with its doc and trailing comments, in the source text. It is a pass of the -strict reordering (see reorder.go): sorting there, before printing, is what lets a commented block be sorted at all, since the printer flushes comments in source order and a block it reorders at print time strands them. A block holding a free comment keeps its order and its groups, as it does in the printer.
+// sortImportBlocks sorts the specs of each import block of the file, with the file's own module (from the go.mod enclosing it) as the third group. It is a pass of the -strict reordering (see reorder.go).
 func sortImportBlocks(fset *token.FileSet, file *ast.File, src []byte) []byte {
+	tf := fset.File(file.Pos())
+	if tf == nil {
+		return src
+	}
+
+	_, own := enclosingModule(filepath.Dir(tf.Name()))
+
+	return sortImportBlocksOwn(fset, file, src, own)
+}
+
+// sortImportBlocksOwn sorts the specs of each import block of the file into standard library packages first, then other external packages, then packages of the module own (none, for two groups), moving each spec with its doc and trailing comments, in the source text. It is a pass of the -strict reordering (see reorder.go): sorting there, before printing, is what lets a commented block be sorted at all, since the printer flushes comments in source order and a block it reorders at print time strands them. A block holding a free comment keeps its order and its groups, as it does in the printer.
+func sortImportBlocksOwn(fset *token.FileSet, file *ast.File, src []byte, own string) []byte {
 	tf := fset.File(file.Pos())
 	if tf == nil {
 		return src
@@ -199,7 +220,7 @@ func sortImportBlocks(fset *token.FileSet, file *ast.File, src []byte) []byte {
 			continue
 		}
 
-		if e, ok := importBlockEdit(l, file, g); ok {
+		if e, ok := importBlockEdit(l, file, g, own); ok {
 			edits = append(edits, e)
 		}
 	}

@@ -34,6 +34,9 @@ type (
 
 		// StmtBlank, if set, decides the blank line before a statement of a block under StrictLayout, in place of the layout's own rule: a statement it maps to true has a blank line before it, and one it maps to false has none. The keys number the statements in the order they are printed, from 0, which is the order of their positions in the output. The printer may build statements of its own, so the keys are not the statements of the file.
 		StmtBlank map[int]bool
+
+		// OwnModule, if set, is the module path of the file being printed (the module in its enclosing go.mod). Under StrictLayout it puts imports of that module in a third group of their own, after the standard library and other external packages; if empty, imports are in two groups.
+		OwnModule string
 	}
 
 	commentInfo struct {

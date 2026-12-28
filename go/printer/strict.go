@@ -1336,14 +1336,27 @@ func (p *printer) strictShortVars(list []ast.Stmt) (out []ast.Stmt) {
 	return
 }
 
-// stdImport reports whether an import spec names a standard library package: the first element of its path has no dot.
-func stdImport(s *ast.ImportSpec) bool {
-	first, _, _ := strings.Cut(importPath(s), "/")
+// importGroupOfPath returns the import group of a path under StrictLayout: 0 for a standard library package (the first element of its path has no dot), 1 for another external package, and 2 for a package of the module own, when own is set. Own is tested first, since a module path such as forkmat/... has no dot in its first element and would otherwise count as standard library.
+func importGroupOfPath(path, own string) int {
+	if own != "" && (path == own || strings.HasPrefix(path, own+"/")) {
+		return 2
+	}
 
-	return !strings.Contains(first, ".")
+	first, _, _ := strings.Cut(path, "/")
+
+	if !strings.Contains(first, ".") {
+		return 0
+	}
+
+	return 1
 }
 
-// strictImportSpecs returns the specs of an import declaration in the order StrictLayout prints them: standard library packages first, then the rest, each sorted by path and then by name. A declaration with a comment inside keeps its order: the printer flushes comments in source order, so printing the specs in another order would strand them, which is why forkmat sorts commented blocks in the source before printing (see importsort.go in cmd/forkmat).
+// importGroup returns the import group of an import spec (see importGroupOfPath).
+func importGroup(s *ast.ImportSpec, own string) int {
+	return importGroupOfPath(importPath(s), own)
+}
+
+// strictImportSpecs returns the specs of an import declaration in the order StrictLayout prints them: standard library packages first, then other external packages, then packages of the file's own module (see Config.OwnModule), each group sorted by path and then by name. A declaration with a comment inside keeps its order: the printer flushes comments in source order, so printing the specs in another order would strand them, which is why forkmat sorts commented blocks in the source before printing (see importsort.go in cmd/forkmat).
 func (p *printer) strictImportSpecs(d *ast.GenDecl) []ast.Spec {
 	if p.commentIn(d.Pos(), d.End()) {
 		return d.Specs
@@ -1354,8 +1367,8 @@ func (p *printer) strictImportSpecs(d *ast.GenDecl) []ast.Spec {
 	slices.SortStableFunc(specs, func(a, b ast.Spec) int {
 		sa, sb := mustBe[*ast.ImportSpec](a), mustBe[*ast.ImportSpec](b)
 
-		if std, other := stdImport(sa), stdImport(sb); std != other {
-			if std {
+		if ga, gb := importGroup(sa, p.OwnModule), importGroup(sb, p.OwnModule); ga != gb {
+			if ga < gb {
 				return -1
 			}
 

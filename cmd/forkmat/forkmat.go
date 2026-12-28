@@ -424,6 +424,11 @@ func formatSource(filename string, src []byte, fragmentOk, fromDisk bool, r *rep
 		arrayLengths(file, typesOf)
 	}
 
+	if *strict && rewritable {
+		// -strict drops a range index used only as _ = i (see rangeindex.go)
+		dropRangeIndex(fileSet, file, typesOf)
+	}
+
 	if *compositeFlag && rewritable {
 		// -composite keys unkeyed literals of this package's struct types, which the composite analyzer does not reach (see structkey.go)
 		keyStructLiterals(file, typesOf)

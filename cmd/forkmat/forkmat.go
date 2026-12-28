@@ -400,6 +400,11 @@ func formatSource(filename string, src []byte, fragmentOk, fromDisk bool, r *rep
 	}
 
 	if *strict && rewritable {
+		// -strict folds if a < b { return a } and return b into return min(a, b) (see minmax.go)
+		foldMinMax(fileSet, file, moduleGoVersion(filename), typesOf)
+	}
+
+	if *strict && rewritable {
 		// -strict sorts the terms of a union in a type element by their printed form (see interfacesort.go)
 		sortUnionTerms(file)
 	}

@@ -55,8 +55,8 @@ var writerTests = []*writerTest{
 		},
 	},
 	// The truncated test file was produced using these commands:
-	// dd if=/dev/zero bs=1048576 count=16384 > /tmp/16gig.txt
-	// tar -b 1 -c -f- /tmp/16gig.txt | dd bs=512 count=8 > writer-big.tar
+	//   dd if=/dev/zero bs=1048576 count=16384 > /tmp/16gig.txt
+	//   tar -b 1 -c -f- /tmp/16gig.txt | dd bs=512 count=8 > writer-big.tar
 	&writerTest{
 		file: "testdata/writer-big.tar",
 		entries: []*writerTestEntry{

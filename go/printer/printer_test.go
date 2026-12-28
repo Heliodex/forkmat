@@ -636,9 +636,14 @@ func TestCommentSpacing(t *testing.T) {
 			want: "/* tight */",
 		},
 		{
-			name: "extra blanks after the marker collapse",
-			src: "package p\n\nfunc f() {\n\t//  double spaced\n\tx := 1 /*  padded  */\n\t_ = x\n}\n",
-			want: "// double spaced",
+			name: "a tab after a blank collapses to one blank",
+			src: "package p\n\nfunc f() {\n\t// \ttabbed after a blank\n\tx := 1 /*  padded  */\n\t_ = x\n}\n",
+			want: "// tabbed after a blank",
+		},
+		{
+			name: "indentation of two or more blanks is kept",
+			src: "package p\n\nfunc f() {\n\t//   - a list item\n\t//           a hanging continuation\n\tx := 1\n\t_ = x\n}\n",
+			want: "//   - a list item",
 		},
 		{
 			name: "a directive keeps its spelling",

@@ -959,13 +959,17 @@ func collapseTabRuns(text string) string {
 	return b.String()
 }
 
-// canonicalCommentText returns text in canonical form: one blank after the comment marker (before and after the text of a /*-style comment on one line), and tabs replaced by blanks (see collapseTabRuns), so a comment looks the same however it was spaced and at every tab stop. Directives keep their text exactly: a //go:generate line, a build constraint, a //line directive, a //gofmt test marker, and //nolint, which tools of that spelling look for. So does a //-style comment starting with a tab, which is a code line of a doc comment and would stop being one with a blank in its place, and a line of slashes alone. A /*-style comment over several lines is kept as written, since its spacing is usually the alignment of the code or text it holds, such as a cgo preamble.
+// canonicalCommentText returns text in canonical form: one blank after the comment marker (before and after the text of a /*-style comment on one line), and tabs replaced by blanks (see collapseTabRuns), so a comment looks the same however it was spaced and at every tab stop. Directives keep their text exactly: a //go:generate line, a build constraint, a //line directive, a //gofmt test marker, and //nolint, which tools of that spelling look for. So does a //-style comment starting with a tab, which is a code line of a doc comment and would stop being one with a blank in its place, and a line of slashes alone. A run of two or more blanks after the marker is indentation (a doc comment list item, a hanging continuation, an aligned comment), not sloppy spacing, so it is kept: collapsing `//  4.` to `// 4.` would change how the next run reads the doc comment's code lines under it, and two runs would then differ. A /*-style comment over several lines is kept as written, since its spacing is usually the alignment of the code or text it holds, such as a cgo preamble.
 func canonicalCommentText(text string) string {
 	if strings.HasPrefix(text, "//") {
 		rest := text[2:]
 
 		if rest == "" || strings.HasPrefix(rest, "\t") || strings.HasPrefix(text, "////") || isDirective(rest) || constraint.IsGoBuild(text) || constraint.IsPlusBuild(text) || strings.HasPrefix(rest, "+build") || rest == "nolint" || strings.HasPrefix(rest, "nolint:") || rest == "gofmt" || strings.HasPrefix(rest, "gofmt ") || strings.HasPrefix(rest, "gofmt\t") {
 			return text
+		}
+
+		if strings.HasPrefix(rest, "  ") {
+			return collapseTabRuns(text)
 		}
 
 		trimmed := strings.TrimLeft(rest, " \t")
@@ -980,8 +984,9 @@ func canonicalCommentText(text string) string {
 		return text
 	}
 
-	// a /*-style comment on one line: one blank between the markers and the text
-	trimmed := strings.Trim(text[2:len(text)-2], " \t")
+	// a /*-style comment on one line: one blank between the markers and the text, unless the text is indented by two or more blanks (an aligned comment)
+	inner := text[2 : len(text)-2]
+	trimmed := strings.Trim(inner, " \t")
 
 	if trimmed == "" {
 		return "/**/"
@@ -989,6 +994,10 @@ func canonicalCommentText(text string) string {
 
 	if strings.Trim(trimmed, "*") == "" {
 		return text // a line of stars
+	}
+
+	if strings.HasPrefix(inner, "  ") {
+		return "/*" + collapseTabRuns(strings.TrimRight(inner, " \t")) + " */"
 	}
 
 	return "/* " + collapseTabRuns(trimmed) + " */"

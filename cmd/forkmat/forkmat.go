@@ -419,6 +419,11 @@ func formatSource(filename string, src []byte, fragmentOk, fromDisk bool, r *rep
 		canonicalReceivers(file, typesOf)
 	}
 
+	if *strict && rewritable {
+		// -strict writes the length of an array literal instead of ... (see arraylen.go)
+		arrayLengths(file, typesOf)
+	}
+
 	if *compositeFlag && rewritable {
 		// -composite keys unkeyed literals of this package's struct types, which the composite analyzer does not reach (see structkey.go)
 		keyStructLiterals(file, typesOf)

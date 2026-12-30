@@ -130,7 +130,6 @@ func TestConstantsNeedsThePackage(t *testing.T) {
 	const (
 		// the variable has a named type declared in a sibling file, whose name is not written here, so it stays a variable
 		src = "package p\n\nfunc f() Count {\n\tn := Count(3)\n\treturn n\n}\n"
-
 		// a file read from standard input has no package to check, so it is left alone
 		plain = "package p\n\nfunc f() int {\n\tx := 5\n\treturn x\n}\n"
 	)

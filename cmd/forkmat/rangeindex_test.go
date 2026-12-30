@@ -2,12 +2,13 @@ package main
 
 import (
 	"bytes"
-	"forkmat/go/printer"
 	"go/parser"
 	"go/token"
 	"go/types"
 	"strings"
 	"testing"
+
+	"forkmat/go/printer"
 )
 
 // rangeIndexText returns src with its unused range indexes dropped, printed with white space collapsed.

@@ -2,9 +2,10 @@ package main
 
 import (
 	"bytes"
-	"forkmat/go/printer"
 	"go/ast"
 	"go/token"
+
+	"forkmat/go/printer"
 )
 
 // bindName returns the name a type switch declares with v := x.(type), or nil.

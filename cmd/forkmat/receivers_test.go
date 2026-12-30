@@ -2,13 +2,42 @@ package main
 
 import (
 	"bytes"
-	"forkmat/go/printer"
 	"go/parser"
 	"go/token"
 	"go/types"
 	"strings"
 	"testing"
+
+	"forkmat/go/printer"
 )
+
+func TestReceiverCanonical(t *testing.T) {
+	tests := map[string]string{
+		"HTTP2": "h",
+		"HTTPServer": "s",
+		"IsSet": "s",
+		"Server": "s",
+		"ServerURL": "u",
+		"URL": "u",
+		"UserID": "i",
+		"UserIDs": "i",
+		"_": "",
+		"depImporter": "i",
+		"rollbackJournal": "j",
+		"server": "s",
+		"sha256Sum": "s",
+		"snake_case": "c",
+		"thingReceiver": "r",
+		"trailing_": "t",
+		"uidAllocator": "a",
+	}
+
+	for base, want := range tests {
+		if got := receiverCanonical(base); got != want {
+			t.Errorf("receiverCanonical(%q) = %q, want %q", base, got, want)
+		}
+	}
+}
 
 // receiversText returns src with its receiver names canonicalised, printed with white space collapsed.
 func receiversText(t *testing.T, src string) string {
@@ -96,33 +125,5 @@ func TestCanonicalReceivers(t *testing.T) {
 				t.Errorf("got: %s\nwant containing: %s", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestReceiverCanonical(t *testing.T) {
-	tests := map[string]string{
-		"Server": "s",
-		"server": "s",
-		"thingReceiver": "r",
-		"rollbackJournal": "j",
-		"uidAllocator": "a",
-		"depImporter": "i",
-		"HTTPServer": "s",
-		"ServerURL": "u",
-		"UserID": "i",
-		"UserIDs": "i",
-		"URL": "u",
-		"IsSet": "s",
-		"sha256Sum": "s",
-		"HTTP2": "h",
-		"snake_case": "c",
-		"trailing_": "t",
-		"_": "",
-	}
-
-	for base, want := range tests {
-		if got := receiverCanonical(base); got != want {
-			t.Errorf("receiverCanonical(%q) = %q, want %q", base, got, want)
-		}
 	}
 }

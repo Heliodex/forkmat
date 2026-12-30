@@ -4,11 +4,12 @@ package main
 
 import (
 	"bytes"
-	"forkmat/go/printer"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"strings"
+
+	"forkmat/go/printer"
 )
 
 // isSpace reports whether the byte is a space character. isSpace defines a space as being among the following bytes: ' ', '\t', '\n' and '\r'.
@@ -30,7 +31,7 @@ func format(fset *token.FileSet, file *ast.File, sourceAdj func(src []byte, inde
 	}
 
 	// Partial source file. Determine and prepend leading space.
-	i, j := 0, 0
+	var i, j int
 
 	for j < len(src) && isSpace(src[j]) {
 		if src[j] == '\n' {
@@ -46,7 +47,6 @@ func format(fset *token.FileSet, file *ast.File, sourceAdj func(src []byte, inde
 
 	var (
 		hasSpace bool
-
 		// Determine and prepend indentation of first code line. Spaces are ignored unless there are no tabs, in which case spaces count as one tab.
 		indent int
 	)
@@ -79,7 +79,6 @@ func format(fset *token.FileSet, file *ast.File, sourceAdj func(src []byte, inde
 	}
 
 	out := sourceAdj(buf.Bytes(), cfg.Indent)
-
 	// If the adjusted output is empty, the source was empty but (possibly) for white space. The result is the incoming source.
 	if len(out) == 0 {
 		return src, nil
@@ -87,7 +86,6 @@ func format(fset *token.FileSet, file *ast.File, sourceAdj func(src []byte, inde
 
 	// Otherwise, append output to leading space.
 	res = append(res, out...)
-
 	// Determine and append trailing space.
 	i = len(src)
 

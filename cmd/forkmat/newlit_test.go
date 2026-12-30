@@ -2,12 +2,13 @@ package main
 
 import (
 	"bytes"
-	"forkmat/go/printer"
 	"go/parser"
 	"go/token"
 	"go/types"
 	"strings"
 	"testing"
+
+	"forkmat/go/printer"
 )
 
 // newText returns src after newLiterals, as it prints.

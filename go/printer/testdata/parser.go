@@ -19,7 +19,6 @@ type (
 		scanner.ErrorVector
 
 		scanner scanner.Scanner
-
 		// Tracing/debugging
 		mode uint // parsing mode
 		trace bool // == (mode & Trace != 0)
@@ -52,7 +51,6 @@ type (
 
 	// ----------------------------------------------------------------------------
 	// Declarations
-
 	parseSpecFunction func(p *parser, doc *ast.CommentGroup, iota int) ast.Spec
 )
 
@@ -156,7 +154,7 @@ func (p *parser) closeLabelScope() {
 	}
 
 	// pop label scope
-	p.targetStack = p.targetStack[0:n]
+	p.targetStack = p.targetStack[:n]
 	p.labelScope = p.labelScope.Outer
 }
 
@@ -325,14 +323,12 @@ func (p *parser) openLabelScope() {
 
 // ----------------------------------------------------------------------------
 // Scoping support
-
 func (p *parser) openScope() {
 	p.topScope = ast.NewScope(p.topScope)
 }
 
 // ----------------------------------------------------------------------------
 // Parsing support
-
 func (p *parser) printTrace(a ...any) {
 	const (
 		dots = ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . " + ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . "
@@ -349,7 +345,7 @@ func (p *parser) printTrace(a ...any) {
 		fmt.Print(dots)
 	}
 
-	fmt.Print(dots[0:i])
+	fmt.Print(dots[:i])
 	fmt.Println(a...)
 }
 
@@ -497,7 +493,6 @@ func (p *parser) expectSemi() {
 
 // ----------------------------------------------------------------------------
 // Identifiers
-
 func (p *parser) parseIdent() *ast.Ident {
 	name := "_"
 	pos := p.pos
@@ -596,7 +591,6 @@ func (p *parser) init(fset *token.FileSet, filename string, src []byte, mode uin
 	p.trace = mode&Trace != 0 // for convenience (p.trace is used frequently)
 
 	p.next()
-
 	// set up the pkgScope here (as opposed to in parseFile) because
 	// there are other parser entry points (ParseExpr, etc.)
 	p.openScope()
@@ -983,7 +977,6 @@ func (p *parser) parseRhsList() []ast.Expr {
 
 // ----------------------------------------------------------------------------
 // Blocks
-
 func (p *parser) parseStmtList() (list []ast.Stmt) {
 	if p.trace {
 		defer un(trace(p, "StatementList"))
@@ -1044,7 +1037,6 @@ func (p *parser) parseBody(scope *ast.Scope) *ast.BlockStmt {
 
 // ----------------------------------------------------------------------------
 // Types
-
 func (p *parser) parseType() ast.Expr {
 	if p.trace {
 		defer un(trace(p, "Type"))
@@ -1103,7 +1095,6 @@ func (p *parser) parseFieldDecl(scope *ast.Scope) *ast.Field {
 	}
 
 	doc := p.leadComment
-
 	// fields
 	list, typ := p.parseVarList(false)
 
@@ -1579,7 +1570,6 @@ func (p *parser) tryType() ast.Expr {
 
 // ----------------------------------------------------------------------------
 // Expressions
-
 func (p *parser) parseFuncTypeOrLit() ast.Expr {
 	if p.trace {
 		defer un(trace(p, "FuncTypeOrLit"))
@@ -1992,7 +1982,6 @@ func (p *parser) parseGoStmt() ast.Stmt {
 
 // ----------------------------------------------------------------------------
 // Statements
-
 func (p *parser) parseSimpleStmt(labelOk bool) ast.Stmt {
 	if p.trace {
 		defer un(trace(p, "SimpleStmt"))
@@ -2189,7 +2178,7 @@ func (p *parser) parseCommClause() *ast.CommClause {
 					p.errorExpected(lhs[0].Pos(), "1 or 2 expressions")
 
 					// continue with first two expressions
-					lhs = lhs[0:2]
+					lhs = lhs[:2]
 				}
 
 				p.next()
@@ -2575,7 +2564,6 @@ func parseTypeSpec(p *parser, doc *ast.CommentGroup, _ int) ast.Spec {
 	}
 
 	ident := p.parseIdent()
-
 	// Go spec: The scope of a type identifier declared inside a function begins
 	// at the identifier in the TypeSpec and ends at the end of the innermost
 	// containing block.
@@ -2636,7 +2624,6 @@ func (p *parser) parseReceiver(scope *ast.Scope) *ast.FieldList {
 
 	pos := p.pos
 	par := p.parseParameters(scope, false)
-
 	// must have exactly one receiver
 	if par.NumFields() != 1 {
 		p.errorExpected(pos, "exactly one receiver")
@@ -2770,7 +2757,6 @@ func (p *parser) parseDeclList() (list []ast.Decl) {
 
 // ----------------------------------------------------------------------------
 // Source files
-
 func (p *parser) parseFile() *ast.File {
 	if p.trace {
 		defer un(trace(p, "File"))
@@ -2824,5 +2810,5 @@ func (p *parser) parseFile() *ast.File {
 	}
 
 	// TODO(gri): store p.imports in AST
-	return {doc, pos, ident, decls, p.pkgScope, p.imports, p.unresolved[0:i], p.comments}
+	return {doc, pos, ident, decls, p.pkgScope, p.imports, p.unresolved[:i], p.comments}
 }

@@ -2,11 +2,12 @@ package main
 
 import (
 	"bytes"
-	"forkmat/go/printer"
 	"go/parser"
 	"go/token"
 	"strings"
 	"testing"
+
+	"forkmat/go/printer"
 )
 
 // interfaceSortOf returns src with the interface method pass applied, as reorderSource gives it.

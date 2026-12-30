@@ -9,7 +9,6 @@ import (
 // This file caches the sibling files of a package that the -strict passes read.
 // Every file of a directory reads the same siblings, so each is parsed once per run.
 // The trees are only read, never changed, so the workers share them.
-
 var siblingCache memo[string, *ast.File]
 
 // parsedSibling returns the parsed file at path, with object resolution skipped, or

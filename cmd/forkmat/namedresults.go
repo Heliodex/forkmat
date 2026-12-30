@@ -222,7 +222,6 @@ func nameResults(fset *token.FileSet, comments []*ast.CommentGroup, ft *ast.Func
 
 	for _, name := range names {
 		one := map[string]bool{name: true}
-
 		// a name in the signature, or used before its declaration, would refer to something else once it is a result
 		if mentions(ft, one) || mentionsList(body.List[:vars[name].index], one) || redeclares(body, name, own) {
 			return

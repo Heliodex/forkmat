@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"crypto/sha256"
-	"forkmat/go/printer"
 	"go/ast"
 	"go/build"
 	"go/constant"
@@ -15,6 +14,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"forkmat/go/printer"
 )
 
 type (
@@ -37,16 +38,12 @@ type (
 var (
 	// checkedPackages remembers the packages that packageOf has checked, by directory and package name.
 	checkedPackages memo[string, *types.Package]
-
 	// importedIndexes remembers importedConstIndex, by the directory of the package.
 	importedIndexes memo[string, map[string]int]
-
 	// packageFileNames remembers packageNames, by directory and package name.
 	packageFileNames memo[string, []string]
-
 	// placeholderPackages remembers placeholderPackage, by directory and import path.
 	placeholderPackages memo[string, *types.Package]
-
 	// orderedFiles remembers orderedSibling, by path.
 	orderedFiles memo[string, *ast.File]
 )
@@ -598,25 +595,25 @@ func reorderTypeSwitchCases(body *ast.BlockStmt, types map[string]ast.Expr, comm
 }
 
 // declared reports whether scope declares name, so that a use of name in it does not refer to the package's name.
-func (env *switchEnv) declared(scope ast.Node, name string) bool {
-	names, ok := env.scopes[scope]
+func (e *switchEnv) declared(scope ast.Node, name string) bool {
+	names, ok := e.scopes[scope]
 	if !ok {
 		names = declaredNames(scope)
-		env.scopes[scope] = names
+		e.scopes[scope] = names
 	}
 
 	return names[name]
 }
 
 // importNamed returns the imported package that the file refers to as name, or nil. A dot import is not found this way, so a constant that it brings in is not a case the switch can order.
-func (env *switchEnv) importNamed(name string) *types.Package {
-	if pkg, ok := env.imports[name]; ok {
+func (e *switchEnv) importNamed(name string) *types.Package {
+	if pkg, ok := e.imports[name]; ok {
 		return pkg
 	}
 
 	var found *types.Package
 
-	for _, imp := range env.file.Imports {
+	for _, imp := range e.file.Imports {
 		path, err := strconv.Unquote(imp.Path.Value)
 		if err != nil || imp.Name != nil && (imp.Name.Name == "." || imp.Name.Name == "_") {
 			continue
@@ -628,7 +625,7 @@ func (env *switchEnv) importNamed(name string) *types.Package {
 		}
 
 		// only the packages that could be named are checked, and only for their constants (see placeholderPackage)
-		pkg := placeholderPackage(path, packageDir(path, filepath.Dir(env.filename)))
+		pkg := placeholderPackage(path, packageDir(path, filepath.Dir(e.filename)))
 		if pkg == nil {
 			continue
 		}
@@ -639,43 +636,43 @@ func (env *switchEnv) importNamed(name string) *types.Package {
 		}
 	}
 
-	env.imports[name] = found
+	e.imports[name] = found
 
 	return found
 }
 
 // localIndex returns the constant positions of the package of the file, as this file sees them (see packageConstFiles). The index is not shared by the files of a directory: each file numbers its own constants from its source, so a directory's index would depend on which of its files asked first.
-func (env *switchEnv) localIndex() map[string]int {
-	return indexConsts(packageConstFiles(env.filename, env.src, env.file))
+func (e *switchEnv) localIndex() map[string]int {
+	return indexConsts(packageConstFiles(e.filename, e.src, e.file))
 }
 
 // index returns the constant positions of the package with import path path (see constOf).
-func (env *switchEnv) index(path string) map[string]int {
-	if idx, ok := env.indexes[path]; ok {
+func (e *switchEnv) index(path string) map[string]int {
+	if idx, ok := e.indexes[path]; ok {
 		return idx
 	}
 
 	var idx map[string]int
 
 	if path == "" {
-		idx = env.localIndex()
+		idx = e.localIndex()
 	} else {
-		idx = importedConstIndex(path, env.filename)
+		idx = importedConstIndex(path, e.filename)
 	}
 
-	env.indexes[path] = idx
+	e.indexes[path] = idx
 
 	return idx
 }
 
 // pkgOf returns the package of the file (see packageOf), which is checked on first use.
-func (env *switchEnv) pkgOf() *types.Package {
-	if !env.checked {
-		env.pkg = packageOf(env.filename, env.src, env.file)
-		env.checked = true
+func (e *switchEnv) pkgOf() *types.Package {
+	if !e.checked {
+		e.pkg = packageOf(e.filename, e.src, e.file)
+		e.checked = true
 	}
 
-	return env.pkg
+	return e.pkg
 }
 
 // constOf returns the constant that the case expression e names, within scope: an identifier of the package of the file, or a selector pkg.Name of an imported package. path is "" for a constant of the package of the file, and the import path of the other package otherwise. ok is false when e names anything else, a name the scope declares, or a constant that is not declared at package level.

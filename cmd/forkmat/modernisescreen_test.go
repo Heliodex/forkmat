@@ -26,10 +26,30 @@ func TestNothingToFix(t *testing.T) {
 		name, file, src string
 		want bool
 	}{
-		{"nothing to fix", "clean.go", files["clean.go"], true},
-		{"a fix in the file", "old.go", files["old.go"], false},
-		{"not the source on disk", "clean.go", files["old.go"], false},
-		{"not on disk", "new.go", files["clean.go"], false},
+		{
+			name: "nothing to fix",
+			file: "clean.go",
+			src: files["clean.go"],
+			want: true,
+		},
+		{
+			name: "a fix in the file",
+			file: "old.go",
+			src: files["old.go"],
+			want: false,
+		},
+		{
+			name: "not the source on disk",
+			file: "clean.go",
+			src: files["old.go"],
+			want: false,
+		},
+		{
+			name: "not on disk",
+			file: "new.go",
+			src: files["clean.go"],
+			want: false,
+		},
 	}
 
 	for _, tt := range tests {

@@ -5,8 +5,9 @@
 package platform_test
 
 import (
-	"forkmat/internal/platform"
 	"testing"
+
+	"forkmat/internal/platform"
 )
 
 func TestMustLinkExternalWithoutHostObj(t *testing.T) {
@@ -14,17 +15,61 @@ func TestMustLinkExternalWithoutHostObj(t *testing.T) {
 		goos, goarch string
 		want bool
 	}{
-		{"android", "arm64", false},
-		{"android", "amd64", true},
-		{"android", "386", true},
-		{"android", "arm", true},
-		{"ios", "arm64", true},
-		{"aix", "ppc64", true},
-		{"linux", "mips64le", true},
-		{"dragonfly", "amd64", true},
-		{"linux", "amd64", false},
-		{"darwin", "arm64", false},
-		{"windows", "amd64", false},
+		{
+			goos: "android",
+			goarch: "arm64",
+			want: false,
+		},
+		{
+			goos: "android",
+			goarch: "amd64",
+			want: true,
+		},
+		{
+			goos: "android",
+			goarch: "386",
+			want: true,
+		},
+		{
+			goos: "android",
+			goarch: "arm",
+			want: true,
+		},
+		{
+			goos: "ios",
+			goarch: "arm64",
+			want: true,
+		},
+		{
+			goos: "aix",
+			goarch: "ppc64",
+			want: true,
+		},
+		{
+			goos: "linux",
+			goarch: "mips64le",
+			want: true,
+		},
+		{
+			goos: "dragonfly",
+			goarch: "amd64",
+			want: true,
+		},
+		{
+			goos: "linux",
+			goarch: "amd64",
+			want: false,
+		},
+		{
+			goos: "darwin",
+			goarch: "arm64",
+			want: false,
+		},
+		{
+			goos: "windows",
+			goarch: "amd64",
+			want: false,
+		},
 	} {
 		if got := platform.MustLinkExternalWithoutHostObj(tt.goos, tt.goarch); got != tt.want {
 			t.Errorf("MustLinkExternalWithoutHostObj(%q, %q) = %v, want %v", tt.goos, tt.goarch, got, tt.want)

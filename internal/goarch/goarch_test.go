@@ -5,9 +5,10 @@
 package goarch_test
 
 import (
-	"forkmat/internal/goarch"
 	"testing"
 	"unsafe"
+
+	"forkmat/internal/goarch"
 )
 
 func TestInt64Align(t *testing.T) {

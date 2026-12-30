@@ -1,10 +1,11 @@
 package main
 
 import (
-	"forkmat/go/printer"
 	"go/ast"
 	"slices"
 	"strings"
+
+	"forkmat/go/printer"
 )
 
 // sortTypeList returns the types of a type switch clause in alphabetical order.

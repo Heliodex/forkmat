@@ -36,12 +36,36 @@ func TestIncDecStmts(t *testing.T) {
 	tests := []struct {
 		name, body, want string
 	}{
-		{"plus one", "x = x + 1", "++"},
-		{"minus one", "x = x - 1", "--"},
-		{"one on the left", "x = 1 + x", "="},
-		{"another constant", "x = x + 2", "="},
-		{"another name", "x = y + 1", "="},
-		{"a string", `s = s + "a"`, "="},
+		{
+			name: "plus one",
+			body: "x = x + 1",
+			want: "++",
+		},
+		{
+			name: "minus one",
+			body: "x = x - 1",
+			want: "--",
+		},
+		{
+			name: "one on the left",
+			body: "x = 1 + x",
+			want: "=",
+		},
+		{
+			name: "another constant",
+			body: "x = x + 2",
+			want: "=",
+		},
+		{
+			name: "another name",
+			body: "x = y + 1",
+			want: "=",
+		},
+		{
+			name: "a string",
+			body: `s = s + "a"`,
+			want: "=",
+		},
 	}
 
 	for _, tt := range tests {

@@ -93,17 +93,26 @@ func tgs(x, y []string) []pair {
 	}
 
 	seq := make([]pair, 2+k)
-	seq[1+k] = {len(x), len(y)} // sentinel at end
+	seq[1+k] = {
+		x: len(x),
+		y: len(y),
+	} // sentinel at end
 	lastj := n
 
 	for i := n - 1; i >= 0; i-- {
 		if L[i] == k && J[i] < lastj {
-			seq[k] = {xi[i], yi[J[i]]}
+			seq[k] = {
+				x: xi[i],
+				y: yi[J[i]],
+			}
 			k--
 		}
 	}
 
-	seq[0] = {0, 0} // sentinel at start
+	seq[0] = {
+		x: 0,
+		y: 0,
+	} // sentinel at start
 
 	return seq
 }
@@ -129,7 +138,6 @@ func Diff(oldName string, old []byte, newName string, newText []byte) []byte {
 	fmt.Fprintf(&out, "diff %s %s\n", oldName, newName)
 	fmt.Fprintf(&out, "--- %s\n", oldName)
 	fmt.Fprintf(&out, "+++ %s\n", newName)
-
 	// Loop over matches to consider, expanding each match to include surrounding lines, and then printing diff chunks. To avoid setup/teardown cases outside the loop, tgs returns a leading {0,0} and trailing {len(x), len(y)} pair in the sequence of matches.
 	var (
 		done, // printed up to x[:done.x] and y[:done.y]
@@ -221,7 +229,10 @@ func Diff(oldName string, old []byte, newName string, newText []byte) []byte {
 		}
 
 		// Otherwise start a new chunk.
-		chunk = {end.x - C, end.y - C}
+		chunk = {
+			x: end.x - C,
+			y: end.y - C,
+		}
 
 		for _, s := range x[chunk.x:end.x] {
 			ctext = append(ctext, " "+s)

@@ -105,7 +105,6 @@ func checkModerniseFiles(fset *token.FileSet, files []*ast.File, goVersion strin
 		GoVersion: goVersion,
 		Error: func(error) {},
 	}
-
 	// the path has a dot, so that the analyzers do not take the package for a standard one
 	pkg, _ := conf.Check("forkmat.invalid/"+files[0].Name.Name, fset, files, info)
 
@@ -165,7 +164,11 @@ func goDirective(gomod []byte) string {
 
 // importFact copies the fact that analyzer a exported for obj into fact, and reports whether there was one.
 func (r *moderniseRun) importFact(a *analysis.Analyzer, obj types.Object, fact analysis.Fact) bool {
-	stored, ok := r.facts[{a, obj, reflect.TypeOf(fact)}]
+	stored, ok := r.facts[{
+		analyzer: a,
+		obj: obj,
+		typ: reflect.TypeOf(fact),
+	}]
 	if !ok {
 		return false
 	}
@@ -235,7 +238,11 @@ func (r *moderniseRun) pass(a *analysis.Analyzer, resultOf map[*analysis.Analyze
 			return r.importFact(a, obj, fact)
 		},
 		ExportObjectFact: func(obj types.Object, fact analysis.Fact) {
-			r.facts[{a, obj, reflect.TypeOf(fact)}] = fact
+			r.facts[{
+				analyzer: a,
+				obj: obj,
+				typ: reflect.TypeOf(fact),
+			}] = fact
 		},
 	}
 }

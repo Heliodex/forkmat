@@ -2,13 +2,14 @@ package main
 
 import (
 	"bytes"
-	"forkmat/go/printer"
 	"go/parser"
 	"go/token"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"forkmat/go/printer"
 )
 
 // wslTextFile returns src, the file filename, laid out under -strict and -wsl, and fails the test if the result is not parsable.

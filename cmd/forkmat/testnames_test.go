@@ -2,11 +2,12 @@ package main
 
 import (
 	"bytes"
-	"forkmat/go/printer"
 	"go/parser"
 	"go/token"
 	"strings"
 	"testing"
+
+	"forkmat/go/printer"
 )
 
 // testNamesText returns src with its test parameters renamed, printed with white space collapsed, so that layout does not matter.

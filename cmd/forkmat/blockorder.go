@@ -21,7 +21,6 @@ type (
 // This file implements the block pass of -strict: in a block (a function body, a nested block, or the clause of a switch or select), type declarations move to the top, then constant declarations, then variables, and each moves as far up as it can. A type or a constant has no effect, so it only has to keep clear of the names it shares with the statements it passes: it does not move past a statement that declares a name it uses, or that uses a name it declares. A variable also has to keep the order of effects: it moves only when its value cannot panic or have an effect, and it passes only statements that are themselves free of control flow, calls and panics, and whose assignments do not touch a name it uses.
 //
 // A block that holds a label or a goto is left alone, since moving statements could change where a jump lands.
-
 const (
 	stageType = iota
 	stageConst

@@ -258,7 +258,6 @@ func rangeOf(fs *ast.ForStmt, typesOf func() *types.Info, comments []*ast.Commen
 
 	// the types are only needed for a loop that has passed the checks above
 	info := typesOf()
-
 	// the index must be resolved, or it cannot be told apart from the other names in the body
 	index := info.Defs[idx]
 	if index == nil {
@@ -298,7 +297,6 @@ func rangeOf(fs *ast.ForStmt, typesOf func() *types.Info, comments []*ast.Commen
 // rangeLoops rewrites the index loops of file. comments are the file's comments. typesOf gives the types of the file, which are only asked for once a loop has passed the syntactic checks, so a file without such a loop is not type-checked.
 func rangeLoops(filename string, file *ast.File, comments []*ast.CommentGroup, typesOf func() *types.Info) {
 	repl := map[*ast.ForStmt]ast.Stmt{}
-
 	// a range over an integer needs go 1.22, so a module older than that keeps its loops
 	allowed := rangeOver22(filename)
 

@@ -2,11 +2,12 @@ package main
 
 import (
 	"bytes"
-	"forkmat/go/printer"
 	"go/parser"
 	"go/token"
 	"strings"
 	"testing"
+
+	"forkmat/go/printer"
 )
 
 // omitText returns src with its redundant cases removed, printed with white space collapsed.

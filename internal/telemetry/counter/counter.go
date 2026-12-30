@@ -20,4 +20,4 @@ func NewStack(_ string, _ int) dummyCounter {
 }
 
 func Open() {}
-func (dc dummyCounter) Inc() {}
+func (dummyCounter) Inc() {}

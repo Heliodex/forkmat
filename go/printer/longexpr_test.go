@@ -17,7 +17,7 @@ import (
 	"testing"
 )
 
-var segments = [...]string{
+var segments = [8]string{
 	".b",
 	".b()",
 	".\n\tb(c)",

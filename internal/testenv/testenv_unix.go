@@ -27,9 +27,5 @@ func syscallIsNotSupported(err error) bool {
 		}
 	}
 
-	if errors.Is(err, fs.ErrPermission) || errors.Is(err, errors.ErrUnsupported) {
-		return true
-	}
-
-	return false
+	return errors.Is(err, fs.ErrPermission) || errors.Is(err, errors.ErrUnsupported)
 }

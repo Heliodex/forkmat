@@ -3,6 +3,7 @@ package main
 import (
 	"go/ast"
 	"go/types"
+	"slices"
 	"unicode"
 )
 
@@ -37,6 +38,19 @@ func receiverBaseName(e ast.Expr) string {
 	return ""
 }
 
+// receiverNameTaken reports whether any identifier in decl other than the receiver name itself is spelled name. It is deliberately by spelling, like the testnames pass: a field or key with that name anywhere in the method keeps the receiver's name, rather than risking the renamed receiver being read as that field.
+func receiverNameTaken(decl *ast.FuncDecl, recv *ast.Ident, name string) (taken bool) {
+	ast.Inspect(decl, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok && id != recv && id.Name == name {
+			taken = true
+		}
+
+		return !taken
+	})
+
+	return
+}
+
 // startsWord reports whether a word of a mixed caps or snake case name starts at runes[i]. An acronym is one word, its plural included, so ServerURL is Server and URL, and UserIDs is User and IDs.
 func startsWord(runes []rune, i int) bool {
 	if !unicode.IsLetter(runes[i]) {
@@ -65,26 +79,13 @@ func startsWord(runes []rune, i int) bool {
 func receiverCanonical(base string) string {
 	runes := []rune(base)
 
-	for i := len(runes) - 1; i >= 0; i-- {
+	for i, rune := range slices.Backward(runes) {
 		if startsWord(runes, i) {
-			return string(unicode.ToLower(runes[i]))
+			return string(unicode.ToLower(rune))
 		}
 	}
 
 	return ""
-}
-
-// receiverNameTaken reports whether any identifier in decl other than the receiver name itself is spelled name. It is deliberately by spelling, like the testnames pass: a field or key with that name anywhere in the method keeps the receiver's name, rather than risking the renamed receiver being read as that field.
-func receiverNameTaken(decl *ast.FuncDecl, recv *ast.Ident, name string) (taken bool) {
-	ast.Inspect(decl, func(n ast.Node) bool {
-		if id, ok := n.(*ast.Ident); ok && id != recv && id.Name == name {
-			taken = true
-		}
-
-		return !taken
-	})
-
-	return
 }
 
 // This file implements the receiver canonicalisation of -strict: a receiver name that the method body never uses is dropped (func (s *Server) M becomes func (*Server) M, a blank receiver with it), and a receiver the body does use is renamed to the canonical name for its type (see receiverCanonical), every use renamed with it, so srv.Listen becomes s.Listen. The derivation depends only on the type's name, so a per-file pass converges package-wide. The types come from type-checking the file on its own, shared with the other passes that need them (see typesOf in forkmat.go); a receiver whose object cannot be found, or whose canonical name is already spelled anywhere in the method, keeps its name.

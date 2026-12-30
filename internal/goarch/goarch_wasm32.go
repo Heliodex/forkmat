@@ -8,7 +8,7 @@ package goarch
 
 const (
 	_ArchFamily = WASM
-	_DefaultPhysPageSize = 65536
+	_DefaultPhysPageSize = 65_536
 	_PCQuantum = 1
 	_MinFrameSize = 0
 	// WASI requires 8-byte alignment for uint64 values on the Go stack.

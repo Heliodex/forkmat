@@ -17,7 +17,6 @@ var (
 	identType = reflect.TypeFor[*ast.Ident]()
 	positionType = reflect.TypeFor[token.Pos]()
 	callExprType = reflect.TypeFor[*ast.CallExpr]()
-
 	// The types of ast.Ident.Obj and ast.File.Scope, reached through their fields so that the deprecated ast.Object and ast.Scope names are not used. Parsing skips object resolution, so these fields are always nil.
 	objectPtrType = fieldType[ast.Ident]("Obj")
 	scopePtrType = fieldType[ast.File]("Scope")

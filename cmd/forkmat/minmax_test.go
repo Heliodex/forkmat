@@ -2,12 +2,13 @@ package main
 
 import (
 	"bytes"
-	"forkmat/go/printer"
 	"go/parser"
 	"go/token"
 	"go/types"
 	"strings"
 	"testing"
+
+	"forkmat/go/printer"
 )
 
 // minMaxText returns src with its min and max returns folded for the given go version, printed with white space collapsed.

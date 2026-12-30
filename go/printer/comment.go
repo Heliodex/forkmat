@@ -113,7 +113,6 @@ func formatDocComment(list []*ast.Comment) []*ast.Comment {
 	var pr comment.Printer
 
 	text = string(pr.Comment(d))
-
 	// For /* */ comment, return one big comment with text inside.
 	slash := list[0].Slash
 

@@ -46,7 +46,6 @@ type (
 var (
 	// errImportCycle is what an import reports when it would wait for a package that is waiting for it.
 	errImportCycle = errors.New("import cycle")
-
 	// sharedImporter imports the packages of every check of the run (see depImporter).
 	sharedImporter types.ImporterFrom = &depImporter{
 		entries: {},
@@ -68,7 +67,7 @@ func init() {
 }
 
 // checkPackageDir type-checks the package with import path path, in pdir, from its source. Only its declarations are needed to import it, so the function bodies are skipped, which is much faster. Its own imports are loaded the same way, for code in ctx: the directory of the code that first imported it, since the packages of that module are the ones listed. The result is false, and nothing is checked, for a package with cgo files: those need the cgo tool, which the source importer runs.
-func (l *depImporter) checkPackageDir(path, pdir, ctx string, chain int) (*types.Package, bool, error) {
+func (i *depImporter) checkPackageDir(path, pdir, ctx string, chain int) (*types.Package, bool, error) {
 	bp, err := build.Default.ImportDir(pdir, 0)
 	if err != nil {
 		return nil, true, err
@@ -96,7 +95,7 @@ func (l *depImporter) checkPackageDir(path, pdir, ctx string, chain int) (*types
 
 	conf := types.Config{
 		Importer: reentrantImporter{
-			l: l,
+			l: i,
 			ctx: ctx,
 			chain: chain,
 		},
@@ -117,19 +116,19 @@ func (l *depImporter) checkPackageDir(path, pdir, ctx string, chain int) (*types
 }
 
 // newChain returns the number of a new chain of work.
-func (l *depImporter) newChain() int {
-	l.mu.Lock()
+func (i *depImporter) newChain() int {
+	i.mu.Lock()
 
-	defer l.mu.Unlock()
+	defer i.mu.Unlock()
 
-	l.chains++
+	i.chains++
 
-	return l.chains
+	return i.chains
 }
 
 // waitsForItself reports whether chain, waiting for e, would wait for itself: e's chain is waiting, directly or through other chains, for a package that chain loads. The caller holds l.mu.
-func (l *depImporter) waitsForItself(chain int, e *importEntry) bool {
-	for range len(l.waits) + 1 {
+func (i *depImporter) waitsForItself(chain int, e *importEntry) bool {
+	for range len(i.waits) + 1 {
 		// a finished package is not waited for, even by a chain that has not yet taken its wait down
 		select {
 		case <-e.done:
@@ -141,7 +140,7 @@ func (l *depImporter) waitsForItself(chain int, e *importEntry) bool {
 			return true
 		}
 
-		next, ok := l.waits[e.owner]
+		next, ok := i.waits[e.owner]
 		if !ok {
 			return false
 		}
@@ -153,28 +152,28 @@ func (l *depImporter) waitsForItself(chain int, e *importEntry) bool {
 }
 
 // ImportFrom implements types.ImporterFrom. It starts a chain of its own.
-func (l *depImporter) ImportFrom(path, dir string, _ types.ImportMode) (*types.Package, error) {
-	return l.importPkg(path, dir, l.newChain())
+func (i *depImporter) ImportFrom(path, dir string, _ types.ImportMode) (*types.Package, error) {
+	return i.importPkg(path, dir, i.newChain())
 }
 
 // importPkg returns the package with import path path, for code in dir, loaded as part of chain. The package is loaded by this chain if no other has started it, and otherwise waited for, unless that would deadlock.
-func (l *depImporter) importPkg(path, dir string, chain int) (*types.Package, error) {
+func (i *depImporter) importPkg(path, dir string, chain int) (*types.Package, error) {
 	root, _ := enclosingModule(dir)
 	key := root + "\x00" + path
 
-	l.mu.Lock()
+	i.mu.Lock()
 
-	e, ok := l.entries[key]
+	e, ok := i.entries[key]
 	if !ok {
 		e = {
 			done: make(chan struct{}),
 			owner: chain,
 		}
-		l.entries[key] = e
+		i.entries[key] = e
 
-		l.mu.Unlock()
+		i.mu.Unlock()
 
-		e.pkg, e.err = l.load(path, dir, chain)
+		e.pkg, e.err = i.load(path, dir, chain)
 
 		close(e.done)
 
@@ -183,53 +182,53 @@ func (l *depImporter) importPkg(path, dir string, chain int) (*types.Package, er
 
 	select {
 	case <-e.done:
-		l.mu.Unlock()
+		i.mu.Unlock()
 		return e.pkg, e.err
 	default:
 	}
 
-	if l.waitsForItself(chain, e) {
-		l.mu.Unlock()
+	if i.waitsForItself(chain, e) {
+		i.mu.Unlock()
 		return nil, errImportCycle
 	}
 
-	l.waits[chain] = e
+	i.waits[chain] = e
 
-	l.mu.Unlock()
+	i.mu.Unlock()
 	<-e.done
-	l.mu.Lock()
-	delete(l.waits, chain)
-	l.mu.Unlock()
+	i.mu.Lock()
+	delete(i.waits, chain)
+	i.mu.Unlock()
 
 	return e.pkg, e.err
 }
 
 // load imports the package with import path path, for code in dir, as part of chain: from its source if it is outside the standard library (see checkPackageDir), and otherwise with the source importer.
-func (l *depImporter) load(path, dir string, chain int) (*types.Package, error) {
+func (i *depImporter) load(path, dir string, chain int) (*types.Package, error) {
 	if pdir := packageDir(path, dir); pdir != "" && !strings.HasPrefix(pdir, filepath.Join(build.Default.GOROOT, "src")+string(filepath.Separator)) {
-		if pkg, handled, err := l.checkPackageDir(path, pdir, dir, chain); handled {
+		if pkg, handled, err := i.checkPackageDir(path, pdir, dir, chain); handled {
 			return pkg, err
 		}
 	}
 
-	l.srcMu.Lock()
+	i.srcMu.Lock()
 
-	defer l.srcMu.Unlock()
+	defer i.srcMu.Unlock()
 
-	return l.src.ImportFrom(path, dir, 0)
+	return i.src.ImportFrom(path, dir, 0)
 }
 
 // ImportFrom implements types.ImporterFrom. The directory types passes is that of the package being checked, which is not where its module's packages are listed, so ctx is used instead.
-func (r reentrantImporter) ImportFrom(path, _ string, _ types.ImportMode) (*types.Package, error) {
-	return r.l.importPkg(path, r.ctx, r.chain)
+func (i reentrantImporter) ImportFrom(path, _ string, _ types.ImportMode) (*types.Package, error) {
+	return i.l.importPkg(path, i.ctx, i.chain)
 }
 
 // Import implements types.Importer.
-func (l *depImporter) Import(path string) (*types.Package, error) {
-	return l.ImportFrom(path, "", 0)
+func (i *depImporter) Import(path string) (*types.Package, error) {
+	return i.ImportFrom(path, "", 0)
 }
 
 // Import implements types.Importer.
-func (r reentrantImporter) Import(path string) (*types.Package, error) {
-	return r.l.importPkg(path, r.ctx, r.chain)
+func (i reentrantImporter) Import(path string) (*types.Package, error) {
+	return i.l.importPkg(path, i.ctx, i.chain)
 }

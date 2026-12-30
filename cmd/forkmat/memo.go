@@ -10,7 +10,6 @@ type (
 	}
 
 	// This file holds memo, the cache that the -strict passes share between the files of a run. Each key is computed once, by whichever file asks first. The other files asking for the same key wait for that one result, and files asking for other keys are not held up: a single lock around the whole cache would serialise all the files of a large tree. A key's computation must not ask the same memo for that key again.
-
 	memo[K comparable, V any] struct {
 		mu sync.Mutex
 		m map[K]*memoEntry[V]

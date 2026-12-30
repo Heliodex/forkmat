@@ -2,13 +2,43 @@ package main
 
 import (
 	"bytes"
-	"forkmat/go/printer"
 	"go/parser"
 	"go/token"
 	"go/types"
 	"strings"
 	"testing"
+
+	"forkmat/go/printer"
 )
+
+// TestZeroVarsCommentStaysAbove checks that the comment above a := of several zero values stays above the var declaration it becomes.
+func TestZeroVarsCommentStaysAbove(t *testing.T) {
+	const (
+		src string = "package p\n\nfunc f() {\n\t// the indices\n\ti, j := 0, 0\n\tprintln(i, j)\n}\n"
+		want string = "\t// the indices\n\tvar i, j int\n"
+	)
+
+	resetFlags()
+	initParserMode()
+
+	*strict = true
+	mode := printerMode
+	printerMode |= printer.StrictLayout
+
+	t.Cleanup(func() {
+		*strict = false
+		printerMode = mode
+	})
+
+	out, err := formatSource("x.go", []byte(src), false, false, nil)
+	if err != nil {
+		t.Fatalf("format: %v", err)
+	}
+
+	if !strings.Contains(string(out), want) {
+		t.Errorf("got:\n%s\nwant containing:\n%s", out, want)
+	}
+}
 
 // zeroVarsText returns src with its zero initialisers rewritten, printed with white space collapsed.
 func zeroVarsText(t *testing.T, src string) string {
@@ -81,32 +111,5 @@ func TestZeroValueVars(t *testing.T) {
 				t.Errorf("got: %s\nwant containing: %s", got, tt.want)
 			}
 		})
-	}
-}
-
-// TestZeroVarsCommentStaysAbove checks that the comment above a := of several zero values stays above the var declaration it becomes.
-func TestZeroVarsCommentStaysAbove(t *testing.T) {
-	resetFlags()
-	initParserMode()
-
-	*strict = true
-
-	mode := printerMode
-	printerMode |= printer.StrictLayout
-
-	t.Cleanup(func() {
-		*strict = false
-		printerMode = mode
-	})
-
-	src := "package p\n\nfunc f() {\n\t// the indices\n\ti, j := 0, 0\n\tprintln(i, j)\n}\n"
-
-	out, err := formatSource("x.go", []byte(src), false, false, nil)
-	if err != nil {
-		t.Fatalf("format: %v", err)
-	}
-
-	if want := "\t// the indices\n\tvar i, j int\n"; !strings.Contains(string(out), want) {
-		t.Errorf("got:\n%s\nwant containing:\n%s", out, want)
 	}
 }

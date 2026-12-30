@@ -77,7 +77,6 @@ func packageTypeNames(filename string, file *ast.File) map[string]bool {
 	for n := range packageTypes(dir, "", file.Name.Name) {
 		names[n] = true
 	}
-
 	// a type declared inside a function is a name too
 	ast.Inspect(file, func(n ast.Node) bool {
 		if ts, ok := n.(*ast.TypeSpec); ok {

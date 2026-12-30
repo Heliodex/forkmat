@@ -112,8 +112,14 @@ func identityOperand(e ast.Expr, info *types.Info) ast.Expr {
 			for _, side := range []struct {
 				expr, other ast.Expr
 			}{
-				{x, y},
-				{y, x},
+				{
+					expr: x,
+					other: y,
+				},
+				{
+					expr: y,
+					other: x,
+				},
 			} {
 				if v, isConst := constBool(info, side.expr); !isConst || e.Op == token.LAND && !v || e.Op == token.LOR && v {
 					continue
@@ -131,8 +137,14 @@ func identityOperand(e ast.Expr, info *types.Info) ast.Expr {
 		for _, side := range []struct {
 			expr, other ast.Expr
 		}{
-			{x, y},
-			{y, x},
+			{
+				expr: x,
+				other: y,
+			},
+			{
+				expr: y,
+				other: x,
+			},
 		} {
 			v, isConst := constBool(info, side.expr)
 			if !isConst {

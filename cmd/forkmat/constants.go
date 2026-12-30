@@ -3,12 +3,13 @@ package main
 import (
 	"bytes"
 	"errors"
-	"forkmat/go/printer"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"go/types"
 	"slices"
+
+	"forkmat/go/printer"
 )
 
 type (
@@ -38,10 +39,8 @@ const maxConstantRounds = 10
 const (
 	// constInPlace is a var declaration, which keeps its place.
 	constInPlace constKind = iota
-
 	// constDefine is a := statement, which keeps its place.
 	constDefine
-
 	// constHoist is the := initialiser of an if, for or switch statement, which moves out in front of it.
 	constHoist
 )

@@ -37,7 +37,6 @@ type (
 const (
 	// maxWSLRounds bounds how many times -wsl prints a file, since a blank line can change what wsl reports about the statements around it.
 	maxWSLRounds = 8
-
 	// This file implements -wsl. Under -strict the blank lines between statements come from the layout's own rules, which do not follow the wsl linter (github.com/bombsimon/wsl/v5, with its default checks): wsl asks for a blank line where a statement is cuddled with one it may not follow, and for none where a statement is separated from one it must follow, such as an if err != nil check after the assignment of err. -wsl prints the file, runs wsl on the output, and sets the blank line of each statement that wsl reports, then prints again, until wsl reports nothing or the layout stops changing.
 
 	// The messages of wsl that -wsl acts on. Each begins its message; the rest of a message names the check.
@@ -105,7 +104,6 @@ func wslBlanks(out []byte, fset *token.FileSet, diags []wslDiag, file *ast.File,
 	listed := listedStmts(file)
 	next := maps.Clone(blank)
 	lines := strings.Split(string(out), "\n")
-
 	// number maps each statement to its number
 	number := make(map[ast.Stmt]int, len(listed))
 

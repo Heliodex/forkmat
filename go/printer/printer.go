@@ -34,7 +34,6 @@ type (
 
 		// StmtBlank, if set, decides the blank line before a statement of a block under StrictLayout, in place of the layout's own rule: a statement it maps to true has a blank line before it, and one it maps to false has none. The keys number the statements in the order they are printed, from 0, which is the order of their positions in the output. The printer may build statements of its own, so the keys are not the statements of the file.
 		StmtBlank map[int]bool
-
 		// OwnModule, if set, is the module path of the file being printed (the module in its enclosing go.mod). Under StrictLayout it puts imports of that module in a third group of their own, after the standard library and other external packages; if empty, imports are in two groups.
 		OwnModule string
 	}
@@ -63,13 +62,11 @@ type (
 	printer struct {
 		// Configuration (does not change after initialization)
 		Config
-
 		// Information about p.comments[p.cindex]; set up by nextComment.
 		commentInfo
 
 		// head is where the declarations of the file begin: the end of its package clause. It places a type block that starts the file (see joinTypeDecls).
 		head token.Pos
-
 		// Positions The out position differs from the pos position when the result formatting differs from the source formatting (in the amount of white space). If there's a difference and SourcePos is set in ConfigMode, //line directives are used in the output to restore original source positions for a reader.
 		sourcePosErr error // if non-nil, the first error emitting a //line directive
 		linePtr *int // if set, record out.Line for the next token in *linePtr
@@ -106,13 +103,10 @@ type (
 
 		// under StrictLayout, the statement that a blank line sets off, while its comments before it are printed; the blank goes before the first of them, or after a trailing comment of the statement before
 		blankBefore token.Pos
-
 		// under StrictLayout, a blank line goes after the comment being printed, which trails the statement before the one a blank sets off
 		blankAfterComment bool
-
 		// the number of statements printed so far, which StmtBlank keys its statements by
 		stmtCount int
-
 		// under StrictLayout, the line after a comment has been written, so the first line break that is still pending is already there
 		lineEnded bool
 	}
@@ -167,7 +161,6 @@ var (
 	// of the blanks logic in the node printing functions.
 	// However, this would mess up any formatting done by
 	// the tabwriter.
-
 	aNewline = []byte("\n")
 	printerPool = sync.Pool{
 		New: func() any {
@@ -181,6 +174,79 @@ var (
 	}
 )
 
+// collapseTabRuns returns text with each run of tabs replaced by one blank: the alignment a run made is gone with the columns it aligned to.
+func collapseTabRuns(text string) string {
+	if !strings.Contains(text, "\t") {
+		return text
+	}
+
+	var b strings.Builder
+
+	b.Grow(len(text))
+
+	var tab bool
+
+	for _, r := range text {
+		if r == '\t' {
+			if tab {
+				continue
+			}
+
+			tab = true
+			r = ' '
+		} else {
+			tab = false
+		}
+
+		b.WriteRune(r)
+	}
+
+	return b.String()
+}
+
+// canonicalCommentText returns text in canonical form: one blank after the comment marker (before and after the text of a /*-style comment on one line), and tabs replaced by blanks (see collapseTabRuns), so a comment looks the same however it was spaced and at every tab stop. Directives keep their text exactly: a //go:generate line, a build constraint, a //line directive, a //gofmt test marker, and //nolint, which tools of that spelling look for. So does a //-style comment starting with a tab, which is a code line of a doc comment and would stop being one with a blank in its place, and a line of slashes alone. A run of two or more blanks after the marker is indentation (a doc comment list item, a hanging continuation, an aligned comment), not sloppy spacing, so it is kept: collapsing `//  4.` to `// 4.` would change how the next run reads the doc comment's code lines under it, and two runs would then differ. A /*-style comment over several lines is kept as written, since its spacing is usually the alignment of the code or text it holds, such as a cgo preamble.
+func canonicalCommentText(text string) string {
+	if strings.HasPrefix(text, "//") {
+		rest := text[2:]
+		if rest == "" || strings.HasPrefix(rest, "\t") || strings.HasPrefix(text, "////") || isDirective(rest) || constraint.IsGoBuild(text) || constraint.IsPlusBuild(text) || strings.HasPrefix(rest, "+build") || rest == "nolint" || strings.HasPrefix(rest, "nolint:") || rest == "gofmt" || strings.HasPrefix(rest, "gofmt ") || strings.HasPrefix(rest, "gofmt\t") {
+			return text
+		}
+
+		if strings.HasPrefix(rest, "  ") {
+			return collapseTabRuns(text)
+		}
+
+		trimmed := strings.TrimLeft(rest, " \t")
+		if trimmed == "" {
+			return "//"
+		}
+
+		return collapseTabRuns("// " + trimmed)
+	}
+
+	if strings.Contains(text, "\n") {
+		return text
+	}
+
+	// a /*-style comment on one line: one blank between the markers and the text, unless the text is indented by two or more blanks (an aligned comment)
+	inner := text[2 : len(text)-2]
+	trimmed := strings.Trim(inner, " \t")
+
+	if trimmed == "" {
+		return "/**/"
+	}
+
+	if strings.Trim(trimmed, "*") == "" {
+		return text // a line of stars
+	}
+
+	if strings.HasPrefix(inner, "  ") {
+		return "/*" + collapseTabRuns(strings.TrimRight(inner, " \t")) + " */"
+	}
+
+	return "/* " + collapseTabRuns(trimmed) + " */"
+}
+
 // commonPrefix returns the common prefix of a and b.
 func commonPrefix(a, b string) string {
 	var i int
@@ -189,7 +255,7 @@ func commonPrefix(a, b string) string {
 		i++
 	}
 
-	return a[0:i]
+	return a[:i]
 }
 
 // getDoc returns the ast.CommentGroup associated with n, if any.
@@ -353,10 +419,7 @@ func (p *printer) internalError(msg ...any) {
 func (p *printer) lineFor(pos token.Pos) int {
 	if pos != p.cachedPos {
 		p.cachedPos = pos
-		p.cachedLine = p.fset.PositionFor(
-			pos,
-			false, /* absolute position */
-		).Line
+		p.cachedLine = p.fset.PositionFor(pos, false /* absolute position */).Line
 	}
 
 	return p.cachedLine
@@ -390,10 +453,7 @@ func (p *printer) linesFrom(line int) int {
 
 func (p *printer) posFor(pos token.Pos) token.Position {
 	// not used frequently enough to cache entire token.Position
-	return p.fset.PositionFor(
-		pos,
-		false, /* absolute position */
-	)
+	return p.fset.PositionFor(pos, false /* absolute position */)
 }
 
 // leadsBlankStmt reports whether the comment at pos comes before the statement that a blank line sets off under StrictLayout, so that the blank goes with the comments before it. A comment inside the statement is not leading.
@@ -794,7 +854,6 @@ func (p *printer) writeCommentSuffix(needsLinebreak bool) (wroteNewline, dropped
 	}
 
 	p.writeWhitespace(len(p.wsbuf))
-
 	// make sure we have a line break
 	if needsLinebreak {
 		p.writeByte('\n', 1)
@@ -874,7 +933,7 @@ func stripCommonPrefix(lines []string) {
 				i--
 			}
 
-			prefix = prefix[0:i]
+			prefix = prefix[:i]
 		} else {
 			// comment text on the first line
 			suffix := make([]byte, len(first))
@@ -891,7 +950,7 @@ func stripCommonPrefix(lines []string) {
 			} else {
 				// otherwise assume two blanks
 				suffix[0], suffix[1] = ' ', ' '
-				suffix = suffix[0:n]
+				suffix = suffix[:n]
 			}
 
 			// Shorten the computed common prefix by the length of suffix, if it is found as suffix of the prefix.
@@ -927,80 +986,6 @@ func stripCommonPrefix(lines []string) {
 // trimRight returns s with trailing whitespace removed.
 func trimRight(s string) string {
 	return strings.TrimRightFunc(s, unicode.IsSpace)
-}
-
-// collapseTabRuns returns text with each run of tabs replaced by one blank: the alignment a run made is gone with the columns it aligned to.
-func collapseTabRuns(text string) string {
-	if !strings.Contains(text, "\t") {
-		return text
-	}
-
-	var b strings.Builder
-
-	b.Grow(len(text))
-
-	tab := false
-
-	for _, r := range text {
-		if r == '\t' {
-			if tab {
-				continue
-			}
-
-			tab = true
-			r = ' '
-		} else {
-			tab = false
-		}
-
-		b.WriteRune(r)
-	}
-
-	return b.String()
-}
-
-// canonicalCommentText returns text in canonical form: one blank after the comment marker (before and after the text of a /*-style comment on one line), and tabs replaced by blanks (see collapseTabRuns), so a comment looks the same however it was spaced and at every tab stop. Directives keep their text exactly: a //go:generate line, a build constraint, a //line directive, a //gofmt test marker, and //nolint, which tools of that spelling look for. So does a //-style comment starting with a tab, which is a code line of a doc comment and would stop being one with a blank in its place, and a line of slashes alone. A run of two or more blanks after the marker is indentation (a doc comment list item, a hanging continuation, an aligned comment), not sloppy spacing, so it is kept: collapsing `//  4.` to `// 4.` would change how the next run reads the doc comment's code lines under it, and two runs would then differ. A /*-style comment over several lines is kept as written, since its spacing is usually the alignment of the code or text it holds, such as a cgo preamble.
-func canonicalCommentText(text string) string {
-	if strings.HasPrefix(text, "//") {
-		rest := text[2:]
-
-		if rest == "" || strings.HasPrefix(rest, "\t") || strings.HasPrefix(text, "////") || isDirective(rest) || constraint.IsGoBuild(text) || constraint.IsPlusBuild(text) || strings.HasPrefix(rest, "+build") || rest == "nolint" || strings.HasPrefix(rest, "nolint:") || rest == "gofmt" || strings.HasPrefix(rest, "gofmt ") || strings.HasPrefix(rest, "gofmt\t") {
-			return text
-		}
-
-		if strings.HasPrefix(rest, "  ") {
-			return collapseTabRuns(text)
-		}
-
-		trimmed := strings.TrimLeft(rest, " \t")
-		if trimmed == "" {
-			return "//"
-		}
-
-		return collapseTabRuns("// " + trimmed)
-	}
-
-	if strings.Contains(text, "\n") {
-		return text
-	}
-
-	// a /*-style comment on one line: one blank between the markers and the text, unless the text is indented by two or more blanks (an aligned comment)
-	inner := text[2 : len(text)-2]
-	trimmed := strings.Trim(inner, " \t")
-
-	if trimmed == "" {
-		return "/**/"
-	}
-
-	if strings.Trim(trimmed, "*") == "" {
-		return text // a line of stars
-	}
-
-	if strings.HasPrefix(inner, "  ") {
-		return "/*" + collapseTabRuns(strings.TrimRight(inner, " \t")) + " */"
-	}
-
-	return "/* " + collapseTabRuns(trimmed) + " */"
 }
 
 func (p *printer) writeComment(comment *ast.Comment) {
@@ -1042,7 +1027,6 @@ func (p *printer) writeComment(comment *ast.Comment) {
 	}
 
 	stripCommonPrefix(lines)
-
 	// write comment lines, separated by formfeed, without a line break after the last line
 	for i, line := range lines {
 		if i > 0 {
@@ -1124,7 +1108,6 @@ func (p *printer) intersperseComments(next token.Position, tok token.Token) (wro
 
 		return p.writeCommentSuffix(needsLinebreak)
 	}
-
 	// no comment was written - we should never reach here since intersperseComments should not be called in that case
 	p.internalError("intersperseComments called without pending comments")
 
@@ -1186,7 +1169,7 @@ func (p *printer) print(args ...any) {
 				i = 0
 			}
 
-			p.wsbuf = p.wsbuf[0 : i+1]
+			p.wsbuf = p.wsbuf[:i+1]
 			p.wsbuf[i] = x
 
 			if x == newline || x == formfeed {
@@ -1214,7 +1197,7 @@ func (p *printer) print(args ...any) {
 					p.internalError("whitespace buffer not empty")
 				}
 
-				p.wsbuf = p.wsbuf[0:1]
+				p.wsbuf = p.wsbuf[:1]
 				p.wsbuf[0] = ' '
 			}
 
@@ -1241,7 +1224,6 @@ func (p *printer) print(args ...any) {
 		// data != ""
 		next := p.pos // estimated/accurate position of next item
 		wroteNewline, droppedFF := p.flush(next, p.lastTok)
-
 		// intersperse extra newlines if present in the source and if they don't cause extra semicolons (don't do this in flush as it will cause extra newlines at the end of a file) Under StrictLayout a closing brace gets no blank lines from the source after a comment: the block's own line break is the only one. Nor does any other token, once flush wrote the layout's line break after a comment: exactly one line break follows a leading comment, and a blank line that sets the item off sits before the comment instead. The package clause is exempt, so a license comment that the source separates from it by a blank line does not become its documentation.
 		if !p.impliedSemi && (!p.strict() || p.lastTok == token.PACKAGE || data != "}" && !wroteNewline) {
 			n := nlimit(next.Line - p.pos.Line)
@@ -1335,7 +1317,6 @@ func (p *printer) printNode(node any) error {
 	// get comments ready for use
 	p.nextComment()
 	p.print(pmode(0))
-
 	// format node
 	switch n := node.(type) {
 	case ast.Expr:
@@ -1374,12 +1355,12 @@ unsupported:
 	return fmt.Errorf("go/printer: unsupported node type %T", node)
 }
 
-func (p *trimmer) resetSpace() {
-	p.state = inSpace
-	p.space = p.space[0:0]
+func (t *trimmer) resetSpace() {
+	t.state = inSpace
+	t.space = t.space[:0]
 }
 
-func (p *trimmer) Write(data []byte) (n int, err error) {
+func (t *trimmer) Write(data []byte) (n int, err error) {
 	// invariants: p.state == inSpace:
 	//	p.space is unwritten
 	// p.state == inEscape, inText:
@@ -1394,49 +1375,49 @@ func (p *trimmer) Write(data []byte) (n int, err error) {
 			b = '\t' // convert to htab
 		}
 
-		switch p.state {
+		switch t.state {
 		case inSpace:
 			switch b {
 			case '\t', ' ':
-				p.space = append(p.space, b)
+				t.space = append(t.space, b)
 			case '\n', '\f':
-				p.resetSpace() // discard trailing space
+				t.resetSpace() // discard trailing space
 
-				_, err = p.output.Write(aNewline)
+				_, err = t.output.Write(aNewline)
 			case tabwriter.Escape:
-				_, err = p.output.Write(p.space)
-				p.state = inEscape
+				_, err = t.output.Write(t.space)
+				t.state = inEscape
 				m = n + 1 // +1: skip tabwriter.Escape
 			default:
-				_, err = p.output.Write(p.space)
-				p.state = inText
+				_, err = t.output.Write(t.space)
+				t.state = inText
 				m = n
 			}
 		case inEscape:
 			if b == tabwriter.Escape {
-				_, err = p.output.Write(data[m:n])
+				_, err = t.output.Write(data[m:n])
 
-				p.resetSpace()
+				t.resetSpace()
 			}
 		case inText:
 			switch b {
 			case '\t', ' ':
-				_, err = p.output.Write(data[m:n])
+				_, err = t.output.Write(data[m:n])
 
-				p.resetSpace()
+				t.resetSpace()
 
-				p.space = append(p.space, b)
+				t.space = append(t.space, b)
 			case '\n', '\f':
-				_, err = p.output.Write(data[m:n])
+				_, err = t.output.Write(data[m:n])
 
-				p.resetSpace()
+				t.resetSpace()
 
 				if err == nil {
-					_, err = p.output.Write(aNewline)
+					_, err = t.output.Write(aNewline)
 				}
 			case tabwriter.Escape:
-				_, err = p.output.Write(data[m:n])
-				p.state = inEscape
+				_, err = t.output.Write(data[m:n])
+				t.state = inEscape
 				m = n + 1 // +1: skip tabwriter.Escape
 			}
 		default:
@@ -1450,20 +1431,20 @@ func (p *trimmer) Write(data []byte) (n int, err error) {
 
 	n = len(data)
 
-	switch p.state {
+	switch t.state {
 	case inEscape, inText:
-		_, err = p.output.Write(data[m:n])
+		_, err = t.output.Write(data[m:n])
 
-		p.resetSpace()
+		t.resetSpace()
 	}
 
 	return
 }
 
 // fprint implements Fprint and takes a nodesSizes map for setting up the printer state.
-func (cfg *Config) fprint(output io.Writer, fset *token.FileSet, node any, nodeSizes map[ast.Node]int) (err error) {
+func (c *Config) fprint(output io.Writer, fset *token.FileSet, node any, nodeSizes map[ast.Node]int) (err error) {
 	// print node
-	p := newPrinter(cfg, fset, nodeSizes)
+	p := newPrinter(c, fset, nodeSizes)
 
 	defer p.free()
 
@@ -1478,7 +1459,6 @@ func (cfg *Config) fprint(output io.Writer, fset *token.FileSet, node any, nodeS
 		Offset: infinity,
 		Line: infinity,
 	}, token.EOF)
-
 	// output is buffered in p.output now. fix //go:build and // +build comments if needed.
 	p.fixGoBuildLines()
 
@@ -1488,22 +1468,22 @@ func (cfg *Config) fprint(output io.Writer, fset *token.FileSet, node any, nodeS
 	}
 
 	// redirect output through a tabwriter if necessary
-	if cfg.Mode&RawFormat == 0 {
-		minwidth := cfg.Tabwidth
+	if c.Mode&RawFormat == 0 {
+		minwidth := c.Tabwidth
 		padchar := byte('\t')
 
-		if cfg.Mode&UseSpaces != 0 {
+		if c.Mode&UseSpaces != 0 {
 			padchar = ' '
 		}
 
 		twmode := tabwriter.DiscardEmptyColumns
 
-		if cfg.Mode&TabIndent != 0 {
+		if c.Mode&TabIndent != 0 {
 			minwidth = 0
 			twmode |= tabwriter.TabIndent
 		}
 
-		output = tabwriter.NewWriter(output, minwidth, cfg.Tabwidth, 1, padchar, twmode)
+		output = tabwriter.NewWriter(output, minwidth, c.Tabwidth, 1, padchar, twmode)
 	}
 
 	// write printer result via tabwriter/trimmer to output
@@ -1520,8 +1500,8 @@ func (cfg *Config) fprint(output io.Writer, fset *token.FileSet, node any, nodeS
 }
 
 // Fprint "pretty-prints" an AST node to output for a given configuration cfg. Position information is interpreted relative to the file set fset. The node type must be *[ast.File], *[CommentedNode], [][ast.Decl], [][ast.Stmt], or assignment-compatible to [ast.Expr], [ast.Decl], [ast.Spec], or [ast.Stmt].
-func (cfg *Config) Fprint(output io.Writer, fset *token.FileSet, node any) error {
-	return cfg.fprint(output, fset, node, make(map[ast.Node]int))
+func (c *Config) Fprint(output io.Writer, fset *token.FileSet, node any) error {
+	return c.fprint(output, fset, node, make(map[ast.Node]int))
 }
 
 // Fprint "pretty-prints" an AST node to output. It calls [Config.Fprint] with default settings. Note that gofmt uses tabs for indentation but spaces for alignment; use format.Node (package go/format) for output that matches gofmt.

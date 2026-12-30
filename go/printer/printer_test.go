@@ -5,7 +5,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"forkmat/internal/diff"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -16,6 +15,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"forkmat/internal/diff"
 )
 
 type (
@@ -50,32 +51,123 @@ const (
 var (
 	update = flag.Bool("update", false, "update golden files")
 	fset = token.NewFileSet()
-
 	// Use go test -update to create/update the respective golden files.
 	data = []entry{
-		{"empty.input", "empty.golden", idempotent},
-		{"comments.input", "comments.golden", 0},
-		{"comments.input", "comments.x", export},
-		{"comments2.input", "comments2.golden", idempotent},
-		{"alignment.input", "alignment.golden", idempotent},
-		{"linebreaks.input", "linebreaks.golden", idempotent},
-		{"expressions.input", "expressions.golden", idempotent},
-		{"expressions.input", "expressions.raw", rawFormat | idempotent},
-		{"declarations.input", "declarations.golden", 0},
-		{"statements.input", "statements.golden", 0},
-		{"strict.input", "strict.golden", strictLayout | normNumber | idempotent},
-		{"slow.input", "slow.golden", idempotent},
-		{"complit.input", "complit.x", export},
-		{"go2numbers.input", "go2numbers.golden", idempotent},
-		{"go2numbers.input", "go2numbers.norm", normNumber | idempotent},
-		{"generics.input", "generics.golden", idempotent | allowTypeParams},
-		{"gobuild1.input", "gobuild1.golden", idempotent},
-		{"gobuild2.input", "gobuild2.golden", idempotent},
-		{"gobuild3.input", "gobuild3.golden", idempotent},
-		{"gobuild4.input", "gobuild4.golden", idempotent},
-		{"gobuild5.input", "gobuild5.golden", idempotent},
-		{"gobuild6.input", "gobuild6.golden", idempotent},
-		{"gobuild7.input", "gobuild7.golden", idempotent},
+		{
+			source: "empty.input",
+			golden: "empty.golden",
+			mode: idempotent,
+		},
+		{
+			source: "comments.input",
+			golden: "comments.golden",
+			mode: 0,
+		},
+		{
+			source: "comments.input",
+			golden: "comments.x",
+			mode: export,
+		},
+		{
+			source: "comments2.input",
+			golden: "comments2.golden",
+			mode: idempotent,
+		},
+		{
+			source: "alignment.input",
+			golden: "alignment.golden",
+			mode: idempotent,
+		},
+		{
+			source: "linebreaks.input",
+			golden: "linebreaks.golden",
+			mode: idempotent,
+		},
+		{
+			source: "expressions.input",
+			golden: "expressions.golden",
+			mode: idempotent,
+		},
+		{
+			source: "expressions.input",
+			golden: "expressions.raw",
+			mode: rawFormat | idempotent,
+		},
+		{
+			source: "declarations.input",
+			golden: "declarations.golden",
+			mode: 0,
+		},
+		{
+			source: "statements.input",
+			golden: "statements.golden",
+			mode: 0,
+		},
+		{
+			source: "strict.input",
+			golden: "strict.golden",
+			mode: strictLayout | normNumber | idempotent,
+		},
+		{
+			source: "slow.input",
+			golden: "slow.golden",
+			mode: idempotent,
+		},
+		{
+			source: "complit.input",
+			golden: "complit.x",
+			mode: export,
+		},
+		{
+			source: "go2numbers.input",
+			golden: "go2numbers.golden",
+			mode: idempotent,
+		},
+		{
+			source: "go2numbers.input",
+			golden: "go2numbers.norm",
+			mode: normNumber | idempotent,
+		},
+		{
+			source: "generics.input",
+			golden: "generics.golden",
+			mode: idempotent | allowTypeParams,
+		},
+		{
+			source: "gobuild1.input",
+			golden: "gobuild1.golden",
+			mode: idempotent,
+		},
+		{
+			source: "gobuild2.input",
+			golden: "gobuild2.golden",
+			mode: idempotent,
+		},
+		{
+			source: "gobuild3.input",
+			golden: "gobuild3.golden",
+			mode: idempotent,
+		},
+		{
+			source: "gobuild4.input",
+			golden: "gobuild4.golden",
+			mode: idempotent,
+		},
+		{
+			source: "gobuild5.input",
+			golden: "gobuild5.golden",
+			mode: idempotent,
+		},
+		{
+			source: "gobuild6.input",
+			golden: "gobuild6.golden",
+			mode: idempotent,
+		},
+		{
+			source: "gobuild7.input",
+			golden: "gobuild7.golden",
+			mode: idempotent,
+		},
 	}
 	decls = []string{
 		`import "fmt"`,
@@ -195,6 +287,70 @@ func TestChanType(t *testing.T) {
 	}
 }
 
+// TestCommentSpacing checks that the blank after a comment marker is canonical (one blank) in every mode, and that directives keep their spelling.
+func TestCommentSpacing(t *testing.T) {
+	tests := []struct {
+		name, src, want string
+	}{
+		{
+			name: "tight markers gain one blank",
+			src: "package p\n\nfunc f() {\n\t//TODO fix\n\tx := 1 /*tight*/ //trailing\n\t_ = x\n}\n",
+			want: "// TODO fix",
+		},
+		{
+			name: "a block comment gains blanks at both ends",
+			src: "package p\n\nfunc f() {\n\tx := 1 /*tight*/\n\t_ = x\n}\n",
+			want: "/* tight */",
+		},
+		{
+			name: "a tab after a blank collapses to one blank",
+			src: "package p\n\nfunc f() {\n\t// \ttabbed after a blank\n\tx := 1 /*  padded  */\n\t_ = x\n}\n",
+			want: "// tabbed after a blank",
+		},
+		{
+			name: "indentation of two or more blanks is kept",
+			src: "package p\n\nfunc f() {\n\t//   - a list item\n\t//           a hanging continuation\n\tx := 1\n\t_ = x\n}\n",
+			want: "//   - a list item",
+		},
+		{
+			name: "a directive keeps its spelling",
+			src: "package p\n\n//go:generate echo hi\n\nfunc f() {\n\tx := 1 //nolint\n\t_ = x\n}\n",
+			want: "//go:generate echo hi",
+		},
+		{
+			name: "a nolint comment keeps its spelling",
+			src: "package p\n\nfunc f() {\n\tx := 1 //nolint\n\t_ = x\n}\n",
+			want: "//nolint\n",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fset := token.NewFileSet()
+
+			file, err := parser.ParseFile(fset, "x.go", tt.src, parser.ParseComments)
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+
+			var buf bytes.Buffer
+
+			cfg := Config{
+				Mode: UseSpaces | TabIndent,
+				Tabwidth: 8,
+			}
+
+			if err := cfg.Fprint(&buf, fset, file); err != nil {
+				t.Fatalf("print: %v", err)
+			}
+
+			if got := buf.String(); !strings.Contains(got, tt.want) {
+				t.Errorf("output lacks %q:\n%s", tt.want, got)
+			}
+		})
+	}
+}
+
 func TestCommentedNode(t *testing.T) {
 	const (
 		input = `package main
@@ -263,8 +419,8 @@ func TestCompositeLitInControlClause(t *testing.T) { // issue 43598
 	}{
 		// if
 		{
-			"if %s {\n}",
-			func(x ast.Expr) ast.Stmt {
+			format: "if %s {\n}",
+			stmt: func(x ast.Expr) ast.Stmt {
 				return &ast.IfStmt{
 					Cond: x,
 					Body: body,
@@ -272,8 +428,8 @@ func TestCompositeLitInControlClause(t *testing.T) { // issue 43598
 			},
 		},
 		{
-			"if _ = %s; ok {\n}",
-			func(x ast.Expr) ast.Stmt {
+			format: "if _ = %s; ok {\n}",
+			stmt: func(x ast.Expr) ast.Stmt {
 				init := &ast.AssignStmt{
 					Lhs: {blank},
 					Tok: token.ASSIGN,
@@ -288,8 +444,8 @@ func TestCompositeLitInControlClause(t *testing.T) { // issue 43598
 			},
 		},
 		{
-			"if %s; ok {\n}",
-			func(x ast.Expr) ast.Stmt {
+			format: "if %s; ok {\n}",
+			stmt: func(x ast.Expr) ast.Stmt {
 				init := &ast.ExprStmt{
 					X: x,
 				}
@@ -302,8 +458,8 @@ func TestCompositeLitInControlClause(t *testing.T) { // issue 43598
 			},
 		},
 		{
-			"if %s++; ok {\n}",
-			func(x ast.Expr) ast.Stmt {
+			format: "if %s++; ok {\n}",
+			stmt: func(x ast.Expr) ast.Stmt {
 				init := &ast.IncDecStmt{
 					X: x,
 					Tok: token.INC,
@@ -317,8 +473,8 @@ func TestCompositeLitInControlClause(t *testing.T) { // issue 43598
 			},
 		},
 		{
-			"if _ <- %s; ok {\n}",
-			func(x ast.Expr) ast.Stmt {
+			format: "if _ <- %s; ok {\n}",
+			stmt: func(x ast.Expr) ast.Stmt {
 				init := &ast.SendStmt{
 					Chan: blank,
 					Value: x,
@@ -332,8 +488,8 @@ func TestCompositeLitInControlClause(t *testing.T) { // issue 43598
 			},
 		},
 		{
-			"if %s <- _; ok {\n}",
-			func(x ast.Expr) ast.Stmt {
+			format: "if %s <- _; ok {\n}",
+			stmt: func(x ast.Expr) ast.Stmt {
 				init := &ast.SendStmt{
 					Chan: x,
 					Value: blank,
@@ -346,11 +502,10 @@ func TestCompositeLitInControlClause(t *testing.T) { // issue 43598
 				}
 			},
 		},
-
 		// for
 		{
-			"for %s {\n}",
-			func(x ast.Expr) ast.Stmt {
+			format: "for %s {\n}",
+			stmt: func(x ast.Expr) ast.Stmt {
 				return &ast.ForStmt{
 					Cond: x,
 					Body: body,
@@ -358,8 +513,8 @@ func TestCompositeLitInControlClause(t *testing.T) { // issue 43598
 			},
 		},
 		{
-			"for ; ok; %s {\n}",
-			func(x ast.Expr) ast.Stmt {
+			format: "for ; ok; %s {\n}",
+			stmt: func(x ast.Expr) ast.Stmt {
 				post := &ast.ExprStmt{
 					X: x,
 				}
@@ -372,19 +527,18 @@ func TestCompositeLitInControlClause(t *testing.T) { // issue 43598
 			},
 		},
 		{
-			"for range %s {\n}",
-			func(x ast.Expr) ast.Stmt {
+			format: "for range %s {\n}",
+			stmt: func(x ast.Expr) ast.Stmt {
 				return &ast.RangeStmt{
 					X: x,
 					Body: body,
 				}
 			},
 		},
-
 		// switch
 		{
-			"switch %s {\n}",
-			func(x ast.Expr) ast.Stmt {
+			format: "switch %s {\n}",
+			stmt: func(x ast.Expr) ast.Stmt {
 				return &ast.SwitchStmt{
 					Tag: x,
 					Body: body,
@@ -392,8 +546,8 @@ func TestCompositeLitInControlClause(t *testing.T) { // issue 43598
 			},
 		},
 		{
-			"switch _ = %s; ok.(type) {\n}",
-			func(x ast.Expr) ast.Stmt {
+			format: "switch _ = %s; ok.(type) {\n}",
+			stmt: func(x ast.Expr) ast.Stmt {
 				assign := &ast.ExprStmt{
 					X: &ast.TypeAssertExpr{
 						X: cond,
@@ -420,53 +574,154 @@ func TestCompositeLitInControlClause(t *testing.T) { // issue 43598
 	}{
 		// parentheses required and introduced in control clause
 		// (this can only happen for incorrectly constructed ASTs)
-		{"T{}", "(T{})"},
-		{"-T{}", "(-T{})"},
-		{"*T{}", "(*T{})"},
-		{"x == T{}", "(x == T{})"},
-		{"x == p.T{}", "(x == p.T{})"},
-		{"x == T[int]{}", "(x == T[int]{})"},
-		{"x == p.T[int, string]{}", "(x == p.T[int, string]{})"},
-		{"&T{} == x", "(&T{} == x)"},
-		{"T{}.m()", "(T{}.m())"},
-		{"T{1, 2}[i]", "(T{1, 2}[i])"},
-		{"{} == x", "({} == x)"},
-
+		{
+			expr: "T{}",
+			want: "(T{})",
+		},
+		{
+			expr: "-T{}",
+			want: "(-T{})",
+		},
+		{
+			expr: "*T{}",
+			want: "(*T{})",
+		},
+		{
+			expr: "x == T{}",
+			want: "(x == T{})",
+		},
+		{
+			expr: "x == p.T{}",
+			want: "(x == p.T{})",
+		},
+		{
+			expr: "x == T[int]{}",
+			want: "(x == T[int]{})",
+		},
+		{
+			expr: "x == p.T[int, string]{}",
+			want: "(x == p.T[int, string]{})",
+		},
+		{
+			expr: "&T{} == x",
+			want: "(&T{} == x)",
+		},
+		{
+			expr: "T{}.m()",
+			want: "(T{}.m())",
+		},
+		{
+			expr: "T{1, 2}[i]",
+			want: "(T{1, 2}[i])",
+		},
+		{
+			expr: "{} == x",
+			want: "({} == x)",
+		},
 		// parentheses required, at least one level of enclosing parentheses left in place
-		{"x == (T{})", "x == (T{})"},
-		{"x == (((T{})))", "x == (T{})"},
-		{"(x == T{})", "(x == T{})"},
-		{"(((x == T{})))", "(x == T{})"},
-		{"(x == {})", "(x == {})"},
-		{"(((x == {})))", "(x == {})"},
-
+		{
+			expr: "x == (T{})",
+			want: "x == (T{})",
+		},
+		{
+			expr: "x == (((T{})))",
+			want: "x == (T{})",
+		},
+		{
+			expr: "(x == T{})",
+			want: "(x == T{})",
+		},
+		{
+			expr: "(((x == T{})))",
+			want: "(x == T{})",
+		},
+		{
+			expr: "(x == {})",
+			want: "(x == {})",
+		},
+		{
+			expr: "(((x == {})))",
+			want: "(x == {})",
+		},
 		// parentheses required: the parser accepts these invalid
 		// composite literal types and so must the printer
-		{"f().T{}", "(f().T{})"},
-		{"x == f().T{}", "(x == f().T{})"},
-		{"(((x == f().T{})))", "(x == f().T{})"},
-		{"x == a[i].T[int]{}", "(x == a[i].T[int]{})"},
-		{"(((x == a[i].T[int]{})))", "(x == a[i].T[int]{})"},
-		{"T{}.U{}", "(T{}.U{})"},
-		{"T{}.U[V{}]{}", "(T{}.U[V{}]{})"},
-		{"(((T{}.U[V{}]{})))", "(T{}.U[V{}]{})"},
-
+		{
+			expr: "f().T{}",
+			want: "(f().T{})",
+		},
+		{
+			expr: "x == f().T{}",
+			want: "(x == f().T{})",
+		},
+		{
+			expr: "(((x == f().T{})))",
+			want: "(x == f().T{})",
+		},
+		{
+			expr: "x == a[i].T[int]{}",
+			want: "(x == a[i].T[int]{})",
+		},
+		{
+			expr: "(((x == a[i].T[int]{})))",
+			want: "(x == a[i].T[int]{})",
+		},
+		{
+			expr: "T{}.U{}",
+			want: "(T{}.U{})",
+		},
+		{
+			expr: "T{}.U[V{}]{}",
+			want: "(T{}.U[V{}]{})",
+		},
+		{
+			expr: "(((T{}.U[V{}]{})))",
+			want: "(T{}.U[V{}]{})",
+		},
 		// no parentheses required
-		{"x == []T{T{}}", "x == []T{T{}}"},
-		{"x == struct{}{}", "x == struct{}{}"},
-		{"x == map[T]T{T{}: T{}}[T{}]", "x == map[T]T{T{}: T{}}[T{}]"},
-		{"f(T{})", "f(T{})"},
-		{"a[T{}.i:]", "a[T{}.i:]"},
-		{"x == [len(T{})]int{}", "x == [len(T{})]int{}"},
+		{
+			expr: "x == []T{T{}}",
+			want: "x == []T{T{}}",
+		},
+		{
+			expr: "x == struct{}{}",
+			want: "x == struct{}{}",
+		},
+		{
+			expr: "x == map[T]T{T{}: T{}}[T{}]",
+			want: "x == map[T]T{T{}: T{}}[T{}]",
+		},
+		{
+			expr: "f(T{})",
+			want: "f(T{})",
+		},
+		{
+			expr: "a[T{}.i:]",
+			want: "a[T{}.i:]",
+		},
+		{
+			expr: "x == [len(T{})]int{}",
+			want: "x == [len(T{})]int{}",
+		},
 		// this fork never prints a function body holding statements on one line
-		{"func() bool { return x == T{} }()", "func() bool {\n\treturn x == T{}\n}()"},
-
+		{
+			expr: "func() bool { return x == T{} }()",
+			want: "func() bool {\n\treturn x == T{}\n}()",
+		},
 		// technically no parentheses required, but retained or introduced for consistency
 		// (makes it easier to transition from untyped to typed composite literals)
 		// (related: go.dev/issue/83887)
-		{"(x == {})", "(x == {})"},
-		{"(((x == {})))", "(x == {})"},
-		{"x == {}", "(x == {})"},
+		{
+			expr: "(x == {})",
+			want: "(x == {})",
+		},
+		{
+			expr: "(((x == {})))",
+			want: "(x == {})",
+		},
+		{
+			expr: "x == {}",
+			want: "(x == {})",
+		},
 	} {
 		for _, s := range stmts {
 			fset := token.NewFileSet()
@@ -517,6 +772,25 @@ func TestDeclLists(t *testing.T) {
 	}
 }
 
+// Verify that the printer can be invoked during initialization.
+func init() {
+	const name = "foobar"
+
+	var buf bytes.Buffer
+
+	if err := Fprint(&buf, fset, &ast.Ident{
+		Name: name,
+	}); err != nil {
+		panic(err) // error in test
+	}
+
+	// in debug mode, the result contains additional information;
+	// ignore it
+	if s := buf.String(); !debug && s != name {
+		panic("got " + s + ", want " + name)
+	}
+}
+
 // TestEmptyDecl tests that empty decls for const, var, import are printed with
 // valid syntax e.g "var ()" instead of just "var", which is invalid and cannot
 // be parsed.
@@ -534,25 +808,6 @@ func TestEmptyDecl(t *testing.T) { // issue 63566
 		if want := tok.String() + " ()"; got != want {
 			t.Errorf("got %q, want %q", got, want)
 		}
-	}
-}
-
-// Verify that the printer can be invoked during initialization.
-func init() {
-	const name = "foobar"
-
-	var buf bytes.Buffer
-
-	if err := Fprint(&buf, fset, &ast.Ident{
-		Name: name,
-	}); err != nil {
-		panic(err) // error in test
-	}
-
-	// in debug mode, the result contains additional information;
-	// ignore it
-	if s := buf.String(); !debug && s != name {
-		panic("got " + s + ", want " + name)
 	}
 }
 
@@ -617,67 +872,6 @@ func TestIssue11151(t *testing.T) {
 	_, err = parser.ParseFile(lfset, "", got, parser.SkipObjectResolution)
 	if err != nil {
 		t.Errorf("%v\norig: %q\ngot : %q", err, src, got)
-	}
-}
-
-// TestCommentSpacing checks that the blank after a comment marker is canonical (one blank) in every mode, and that directives keep their spelling.
-func TestCommentSpacing(t *testing.T) {
-	tests := []struct {
-		name, src, want string
-	}{
-		{
-			name: "tight markers gain one blank",
-			src: "package p\n\nfunc f() {\n\t//TODO fix\n\tx := 1 /*tight*/ //trailing\n\t_ = x\n}\n",
-			want: "// TODO fix",
-		},
-		{
-			name: "a block comment gains blanks at both ends",
-			src: "package p\n\nfunc f() {\n\tx := 1 /*tight*/\n\t_ = x\n}\n",
-			want: "/* tight */",
-		},
-		{
-			name: "a tab after a blank collapses to one blank",
-			src: "package p\n\nfunc f() {\n\t// \ttabbed after a blank\n\tx := 1 /*  padded  */\n\t_ = x\n}\n",
-			want: "// tabbed after a blank",
-		},
-		{
-			name: "indentation of two or more blanks is kept",
-			src: "package p\n\nfunc f() {\n\t//   - a list item\n\t//           a hanging continuation\n\tx := 1\n\t_ = x\n}\n",
-			want: "//   - a list item",
-		},
-		{
-			name: "a directive keeps its spelling",
-			src: "package p\n\n//go:generate echo hi\n\nfunc f() {\n\tx := 1 //nolint\n\t_ = x\n}\n",
-			want: "//go:generate echo hi",
-		},
-		{
-			name: "a nolint comment keeps its spelling",
-			src: "package p\n\nfunc f() {\n\tx := 1 //nolint\n\t_ = x\n}\n",
-			want: "//nolint\n",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			fset := token.NewFileSet()
-
-			file, err := parser.ParseFile(fset, "x.go", tt.src, parser.ParseComments)
-			if err != nil {
-				t.Fatalf("parse: %v", err)
-			}
-
-			var buf bytes.Buffer
-
-			cfg := Config{Mode: UseSpaces | TabIndent, Tabwidth: 8}
-
-			if err := cfg.Fprint(&buf, fset, file); err != nil {
-				t.Fatalf("print: %v", err)
-			}
-
-			if got := buf.String(); !strings.Contains(got, tt.want) {
-				t.Errorf("output lacks %q:\n%s", tt.want, got)
-			}
-		})
 	}
 }
 
@@ -805,7 +999,6 @@ func g() {
 	}
 
 	got := buf.String()
-
 	// compare original with desired output
 	if got != want {
 		t.Errorf("got:\n%s\nwant:\n%s\n", got, want)
@@ -901,7 +1094,6 @@ func TestSourcePosNewline(t *testing.T) {
 		// As a result, we cannot write a line directive with the correct path for a
 		// filename containing newlines. We should return an error rather than
 		// silently dropping or mangling it.
-
 		fname string = "foo\nbar/bar.go"
 		src string = "package bar"
 	)
@@ -946,6 +1138,59 @@ func TestStmtLists(t *testing.T) {
 		if out := buf.String(); out != src {
 			t.Errorf("\ngot : %q\nwant: %q\n", out, src)
 		}
+	}
+}
+
+// TestStrictImportGroups checks that StrictLayout sorts imports into three groups when Config.OwnModule is set: standard library, other external, and the file's own module.
+func TestStrictImportGroups(t *testing.T) {
+	tests := []struct {
+		name, src, own, want string
+	}{
+		{
+			name: "own module is a third group",
+			src: "package p\n\nimport (\n\t\"example.com/me/proj/pkg\"\n\t\"strings\"\n\t\"example.com/other/lib\"\n\t\"fmt\"\n\t\"example.com/me/proj\"\n)\n\nvar _, _ = fmt.Sprint, strings.Contains\nvar _, _, _ = pkg.X, lib.Y, proj.Z\n",
+			own: "example.com/me/proj",
+			want: "import (\n\t\"fmt\"\n\t\"strings\"\n\n\t\"example.com/other/lib\"\n\n\t\"example.com/me/proj\"\n\t\"example.com/me/proj/pkg\"\n)",
+		},
+		{
+			name: "a module without a dot is not standard library",
+			src: "package p\n\nimport (\n\t\"forkmat/internal/diff\"\n\t\"fmt\"\n)\n\nvar _ = fmt.Sprint\nvar _ = diff.X\n",
+			own: "forkmat",
+			want: "\"fmt\"\n\n\t\"forkmat/internal/diff\"",
+		},
+		{
+			name: "without an own module there are two groups",
+			src: "package p\n\nimport (\n\t\"example.com/me/proj/pkg\"\n\t\"fmt\"\n)\n\nvar _ = fmt.Sprint\nvar _ = pkg.X\n",
+			own: "",
+			want: "\"fmt\"\n\n\t\"example.com/me/proj/pkg\"",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fset := token.NewFileSet()
+
+			file, err := parser.ParseFile(fset, "x.go", tt.src, parser.ParseComments)
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+
+			var buf bytes.Buffer
+
+			cfg := Config{
+				Mode: UseSpaces | TabIndent | StrictLayout,
+				Tabwidth: 8,
+				OwnModule: tt.own,
+			}
+
+			if err := cfg.Fprint(&buf, fset, file); err != nil {
+				t.Fatalf("print: %v", err)
+			}
+
+			if got := buf.String(); !strings.Contains(got, tt.want) {
+				t.Errorf("output lacks %q:\n%s", tt.want, got)
+			}
+		})
 	}
 }
 
@@ -1193,16 +1438,16 @@ func (t *t) foo(a, b, c int) int {
 	}
 }
 
-func (l *limitWriter) Write(buf []byte) (n int, err error) {
+func (w *limitWriter) Write(buf []byte) (n int, err error) {
 	n = len(buf)
 
-	if n >= l.remaining {
-		n = l.remaining
+	if n >= w.remaining {
+		n = w.remaining
 		err = io.EOF
-		l.errCount++
+		w.errCount++
 	}
 
-	l.remaining -= n
+	w.remaining -= n
 
 	return n, err
 }
@@ -1334,59 +1579,6 @@ func strictText(t *testing.T, src string) string {
 	}
 
 	return buf.String()
-}
-
-// TestStrictImportGroups checks that StrictLayout sorts imports into three groups when Config.OwnModule is set: standard library, other external, and the file's own module.
-func TestStrictImportGroups(t *testing.T) {
-	tests := []struct {
-		name, src, own, want string
-	}{
-		{
-			name: "own module is a third group",
-			src: "package p\n\nimport (\n\t\"example.com/me/proj/pkg\"\n\t\"strings\"\n\t\"example.com/other/lib\"\n\t\"fmt\"\n\t\"example.com/me/proj\"\n)\n\nvar _, _ = fmt.Sprint, strings.Contains\nvar _, _, _ = pkg.X, lib.Y, proj.Z\n",
-			own: "example.com/me/proj",
-			want: "import (\n\t\"fmt\"\n\t\"strings\"\n\n\t\"example.com/other/lib\"\n\n\t\"example.com/me/proj\"\n\t\"example.com/me/proj/pkg\"\n)",
-		},
-		{
-			name: "a module without a dot is not standard library",
-			src: "package p\n\nimport (\n\t\"forkmat/internal/diff\"\n\t\"fmt\"\n)\n\nvar _ = fmt.Sprint\nvar _ = diff.X\n",
-			own: "forkmat",
-			want: "\"fmt\"\n\n\t\"forkmat/internal/diff\"",
-		},
-		{
-			name: "without an own module there are two groups",
-			src: "package p\n\nimport (\n\t\"example.com/me/proj/pkg\"\n\t\"fmt\"\n)\n\nvar _ = fmt.Sprint\nvar _ = pkg.X\n",
-			own: "",
-			want: "\"fmt\"\n\n\t\"example.com/me/proj/pkg\"",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			fset := token.NewFileSet()
-
-			file, err := parser.ParseFile(fset, "x.go", tt.src, parser.ParseComments)
-			if err != nil {
-				t.Fatalf("parse: %v", err)
-			}
-
-			var buf bytes.Buffer
-
-			cfg := Config{
-				Mode: UseSpaces | TabIndent | StrictLayout,
-				Tabwidth: 8,
-				OwnModule: tt.own,
-			}
-
-			if err := cfg.Fprint(&buf, fset, file); err != nil {
-				t.Fatalf("print: %v", err)
-			}
-
-			if got := buf.String(); !strings.Contains(got, tt.want) {
-				t.Errorf("output lacks %q:\n%s", tt.want, got)
-			}
-		})
-	}
 }
 
 // TestStrictBinaryExprIndent checks that a condition broken by a comment indents its right operand, as it does without StrictLayout.
@@ -1688,10 +1880,7 @@ func fibo(n int) {
 	comment := f.Comments[0].List[0]
 	pos := comment.Pos()
 
-	if fset.PositionFor(
-		pos,
-		false, /* absolute position */
-	).Offset != 1 {
+	if fset.PositionFor(pos, false /* absolute position */).Offset != 1 {
 		t.Error("expected offset 1") // error in test
 	}
 

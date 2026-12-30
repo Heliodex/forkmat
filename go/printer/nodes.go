@@ -36,8 +36,23 @@ const (
 	typeTParam
 )
 
-// ---------------------------------------------------------------------------- Files
+// canonicalExponent returns exp, already free of underscores, in canonical form: no plus sign and no leading zeros.
+func canonicalExponent(exp string) string {
+	negative := strings.HasPrefix(exp, "-")
+	digits := strings.TrimLeft(strings.TrimLeft(exp, "+-"), "0")
 
+	if digits == "" {
+		return "0"
+	}
+
+	if negative {
+		return "-" + digits
+	}
+
+	return digits
+}
+
+// ---------------------------------------------------------------------------- Files
 func declToken(decl ast.Decl) (tok token.Token) {
 	tok = token.ILLEGAL
 
@@ -57,6 +72,29 @@ func diffPrec(expr ast.Expr, prec int) int {
 	}
 
 	return 0
+}
+
+// groupDigits inserts an underscore between every size digits of digits, counted from the right.
+func groupDigits(digits string, size int) string {
+	if len(digits) <= size {
+		return digits
+	}
+
+	var grouped strings.Builder
+
+	first := len(digits) % size
+	if first == 0 {
+		first = size
+	}
+
+	grouped.WriteString(digits[:first])
+
+	for i := first; i < len(digits); i += size {
+		grouped.WriteByte('_')
+		grouped.WriteString(digits[i : i+size])
+	}
+
+	return grouped.String()
 }
 
 func identListSize(list []*ast.Ident, maxSize int) (size int) {
@@ -251,45 +289,6 @@ func needsParens(x ast.Expr, strict bool) bool {
 	return need
 }
 
-// groupDigits inserts an underscore between every size digits of digits, counted from the right.
-func groupDigits(digits string, size int) string {
-	if len(digits) <= size {
-		return digits
-	}
-
-	var grouped strings.Builder
-
-	first := len(digits) % size
-	if first == 0 {
-		first = size
-	}
-
-	grouped.WriteString(digits[:first])
-
-	for i := first; i < len(digits); i += size {
-		grouped.WriteByte('_')
-		grouped.WriteString(digits[i : i+size])
-	}
-
-	return grouped.String()
-}
-
-// canonicalExponent returns exp, already free of underscores, in canonical form: no plus sign and no leading zeros.
-func canonicalExponent(exp string) string {
-	negative := strings.HasPrefix(exp, "-")
-	digits := strings.TrimLeft(strings.TrimLeft(exp, "+-"), "0")
-
-	if digits == "" {
-		return "0"
-	}
-
-	if negative {
-		return "-" + digits
-	}
-
-	return digits
-}
-
 // normalizedNumber rewrites a number literal in canonical form. Base prefixes and hexadecimal digits are lower-case, and octal literals use the explicit 0o prefix. Underscores are removed and the integer part is regrouped from the right: three digits at a time in decimal and octal, four at a time in hexadecimal and binary. Leading zeros of the integer part are dropped in decimal literals, but kept in prefixed literals, where they can show a width such as 0b00101101. A missing integer or fraction part beside the point becomes 0, so .5 is 0.5 and 5. is 5.0. The exponent loses its plus sign and its leading zeros, underscores in the fraction and exponent are removed rather than regrouped, and a fractional part keeps its trailing zeros.
 //
 // normalizedNumber doesn't modify the ast.BasicLit value lit points to. If lit is not a number or a number in canonical format already, lit is returned as is. Otherwise a new ast.BasicLit is created.
@@ -305,12 +304,12 @@ func normalizedNumber(lit *ast.BasicLit) *ast.BasicLit {
 		x = x[:len(x)-1]
 	}
 
-	var (
-		prefix string
-		rest = x
-		group = 3
-		hex bool
-	)
+	var prefix string
+
+	group := 3
+	rest := x
+
+	var hex bool
 
 	switch {
 	case strings.HasPrefix(x, "0x") || strings.HasPrefix(x, "0X"):
@@ -386,7 +385,7 @@ func normalizedNumber(lit *ast.BasicLit) *ast.BasicLit {
 	}
 
 	if rendered := value.String(); rendered != lit.Value {
-		return &ast.BasicLit{
+		return {
 			ValuePos: lit.ValuePos,
 			Kind: lit.Kind,
 			Value: rendered,
@@ -438,7 +437,7 @@ func normalizedQuotedLit(lit *ast.BasicLit) *ast.BasicLit {
 		return lit
 	}
 
-	return &ast.BasicLit{
+	return {
 		ValuePos: lit.ValuePos,
 		Kind: lit.Kind,
 		Value: value,
@@ -506,7 +505,6 @@ func (p *printer) nodeSize(n ast.Node, maxSize int) (size int) {
 
 	size = maxSize + 1 // assume n doesn't fit
 	p.nodeSizes[n] = size
-
 	// nodeSize computation must be independent of particular style so that we always get the same decision; print in RawFormat
 	cfg := p.sizeConfig()
 
@@ -610,7 +608,7 @@ func (p *printer) setComment(g *ast.CommentGroup) {
 		// for some reason there are pending comments; this should never happen - handle gracefully and flush all comments up to g, ignore anything after that
 		p.flush(p.posFor(g.List[0].Pos()), token.ILLEGAL)
 
-		p.comments = p.comments[0:1]
+		p.comments = p.comments[:1]
 
 		// in debug mode, report error
 		p.internalError("setComment found pending comments")
@@ -844,7 +842,6 @@ func (p *printer) indentList(list []ast.Expr) bool {
 }
 
 // ---------------------------------------------------------------------------- Expressions
-
 func walkBinary(e *ast.BinaryExpr) (has4, has5 bool, maxProblem int) {
 	switch e.Op.Precedence() {
 	case 4:
@@ -1005,7 +1002,6 @@ func (p *printer) exprList(prev0 token.Pos, list []ast.Expr, depth int, mode exp
 
 	var (
 		count int
-
 		// We use the ratio between the geometric mean of the previous key sizes and the current size to determine if there should be a break in the alignment. To compute the geometric mean we accumulate the log₂(size) values (log2sum) and the number of sizes included (count).
 		log2sum float64
 	)
@@ -1020,10 +1016,8 @@ func (p *printer) exprList(prev0 token.Pos, list []ast.Expr, depth int, mode exp
 		const infinity = 1e6 // larger than any source line
 
 		line = p.lineFor(x.Pos())
-
 		// Determine element size: All bets are off if we don't have position information for the previous and next token (likely generated code - simply ignore the size in this case by setting it to 0).
 		prevSize := size
-
 		// Determine if the next linebreak, if any, needs to use formfeed: in general, use the entire node size to make the decision; for key:value expressions, use the key size. TODO(gri) for a better result, should probably incorporate both
 		//           the key and the node size into the decision process
 		useFF := true
@@ -1370,7 +1364,6 @@ func (p *printer) fieldList(fields *ast.FieldList, isStruct, isIncomplete bool) 
 	} else {
 		var (
 			// interface
-
 			line int
 			prev *ast.Ident // previous "type" identifier
 		)
@@ -1796,7 +1789,6 @@ func (p *printer) expr1(pos token.Pos, expr ast.Expr, prec1, depth int) {
 		p.exprList(x.Lbrace, elts, 1, listMode, x.Rbrace, x.Incomplete)
 
 		p.exprLev--
-
 		// do not insert extra line break following a /*-style comment before the closing '}' as it might break the code if there is no trailing ','
 		mode := noExtraLinebreak
 
@@ -1898,7 +1890,6 @@ func (p *printer) expr0cc(x ast.Expr, depth int, cond bool) {
 		}
 		// otherwise handle as usual (fall through)
 	}
-
 	// not in a control clause - no special handling
 	p.expr1(x.Pos(), x, token.LowestPrec, depth)
 }
@@ -1991,7 +1982,6 @@ func (p *printer) stmtList(list []ast.Stmt, head token.Pos, nindent int, nextIsR
 			}
 
 			p.recordLine(&line)
-
 			p.stmt(s, nextIsRBrace && i == len(list)-1)
 
 			p.blankBefore = token.NoPos
@@ -2281,7 +2271,6 @@ func (p *printer) stmt(stmt ast.Stmt, nextIsRBrace bool) {
 }
 
 // ---------------------------------------------------------------------------- Declarations
-
 func (p *printer) valueSpec(s *ast.ValueSpec) {
 	p.setComment(s.Doc)
 	p.identList(s.Names, false) // always present
@@ -2461,7 +2450,6 @@ func (p *printer) genDecl(d *ast.GenDecl) {
 				var line int
 
 				specs := d.Specs
-
 				// an import declaration with a comment inside keeps its order (see strictImportSpecs), and so keeps the blank lines between its groups, which gofmt sorts within
 				keepOrder := d.Tok == token.IMPORT && p.commentIn(d.Pos(), d.End())
 				if p.strict() && d.Tok == token.IMPORT && !keepOrder {
@@ -2510,7 +2498,6 @@ func (p *printer) genDecl(d *ast.GenDecl) {
 
 								if p.lineFor(g.Pos()) > p.lineFor(specs[i-1].End()) {
 									start = g.Pos()
-
 									break
 								}
 							}
@@ -2605,7 +2592,6 @@ func (p *printer) declList(list []ast.Decl) {
 		p.decl(d)
 
 		p.blankBefore = token.NoPos
-
 		prevDecl = d
 	}
 }

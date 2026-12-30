@@ -6,8 +6,6 @@ import (
 	"bytes"
 	"flag"
 	"fmt"
-	"forkmat/go/printer"
-	"forkmat/internal/testenv"
 	"go/ast"
 	"go/build"
 	"go/token"
@@ -18,6 +16,9 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"forkmat/go/printer"
+	"forkmat/internal/testenv"
 )
 
 var (
@@ -94,7 +95,6 @@ func testFile(t *testing.T, b1, b2 *bytes.Buffer, filename string) {
 		t.Error(err)
 		return
 	}
-
 	// read file
 	b1.Reset()
 
@@ -123,11 +123,9 @@ func testFile(t *testing.T, b1, b2 *bytes.Buffer, filename string) {
 		t.Errorf("1st gofmt failed: %v", err)
 		return
 	}
-
 	// make a copy of the result
 	b2.Reset()
 	b2.Write(b1.Bytes())
-
 	// gofmt result again
 	if err = gofmt(fset, filename, b2); err != nil {
 		t.Errorf("2nd gofmt failed: %v", err)

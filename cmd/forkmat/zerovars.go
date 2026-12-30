@@ -50,60 +50,6 @@ func isZeroConstant(v constant.Value) bool {
 	return false
 }
 
-// writtenOut reports whether e spells its value out: a literal, the predeclared false or nil, or a conversion of one of those. A named constant or an expression of constants can change its value with an edit or a build target.
-func writtenOut(info *types.Info, e ast.Expr) bool {
-	switch x := ast.Unparen(e).(type) {
-	case *ast.BasicLit:
-		return true
-	case *ast.Ident:
-		return (x.Name == "false" || x.Name == "nil") && info.Uses[x] == types.Universe.Lookup(x.Name)
-	case *ast.CallExpr:
-		return len(x.Args) == 1 && info.Types[x.Fun].IsType() && writtenOut(info, x.Args[0])
-	}
-
-	return false
-}
-
-// isZeroValue reports whether e is written as the zero value of its type: a written out zero (see writtenOut), or a composite literal of a struct or array type whose elements are all zero values. A slice or map literal is not the zero value (it is non-nil), however empty.
-func isZeroValue(info *types.Info, e ast.Expr) bool {
-	e = ast.Unparen(e)
-
-	if lit, ok := e.(*ast.CompositeLit); ok {
-		tv, ok := info.Types[lit]
-		if !ok || tv.Type == nil {
-			return false
-		}
-
-		switch tv.Type.Underlying().(type) {
-		case *types.Array, *types.Struct:
-		default:
-			return false
-		}
-
-		for _, elt := range lit.Elts {
-			v := elt
-
-			if kv, ok := elt.(*ast.KeyValueExpr); ok {
-				v = kv.Value
-			}
-
-			if !isZeroValue(info, v) {
-				return false
-			}
-		}
-
-		return true
-	}
-
-	if !writtenOut(info, e) {
-		return false
-	}
-
-	tv, ok := info.Types[e]
-
-	return ok && (tv.IsNil() || tv.Value != nil && isZeroConstant(tv.Value))
-}
-
 // trailingCommentOf returns the comment group after stmt on the same line, if any.
 func trailingCommentOf(fset *token.FileSet, file *ast.File, stmt ast.Stmt) *ast.CommentGroup {
 	line := fset.Position(stmt.End()).Line
@@ -181,6 +127,60 @@ func typeQualifier(file *ast.File, dir string) func(*types.Package) string {
 
 		return "\x00"
 	}
+}
+
+// writtenOut reports whether e spells its value out: a literal, the predeclared false or nil, or a conversion of one of those. A named constant or an expression of constants can change its value with an edit or a build target.
+func writtenOut(info *types.Info, e ast.Expr) bool {
+	switch x := ast.Unparen(e).(type) {
+	case *ast.BasicLit:
+		return true
+	case *ast.CallExpr:
+		return len(x.Args) == 1 && info.Types[x.Fun].IsType() && writtenOut(info, x.Args[0])
+	case *ast.Ident:
+		return (x.Name == "false" || x.Name == "nil") && info.Uses[x] == types.Universe.Lookup(x.Name)
+	}
+
+	return false
+}
+
+// isZeroValue reports whether e is written as the zero value of its type: a written out zero (see writtenOut), or a composite literal of a struct or array type whose elements are all zero values. A slice or map literal is not the zero value (it is non-nil), however empty.
+func isZeroValue(info *types.Info, e ast.Expr) bool {
+	e = ast.Unparen(e)
+
+	if lit, ok := e.(*ast.CompositeLit); ok {
+		tv, ok := info.Types[lit]
+		if !ok || tv.Type == nil {
+			return false
+		}
+
+		switch tv.Type.Underlying().(type) {
+		case *types.Array, *types.Struct:
+		default:
+			return false
+		}
+
+		for _, elt := range lit.Elts {
+			v := elt
+
+			if kv, ok := elt.(*ast.KeyValueExpr); ok {
+				v = kv.Value
+			}
+
+			if !isZeroValue(info, v) {
+				return false
+			}
+		}
+
+		return true
+	}
+
+	if !writtenOut(info, e) {
+		return false
+	}
+
+	tv, ok := info.Types[e]
+
+	return ok && (tv.IsNil() || tv.Value != nil && isZeroConstant(tv.Value))
 }
 
 // zeroCandidate reports whether e, spelled as it is, could be a zero value worth a type check: a zero literal, false, nil, a composite literal, or a conversion of one of those.

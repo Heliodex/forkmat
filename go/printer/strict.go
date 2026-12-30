@@ -73,7 +73,6 @@ var (
 		"uint8": true,
 		"uintptr": true,
 	}
-
 	// pureTypeNames are the predeclared types, whose conversions have no side effects.
 	pureTypeNames = map[string]bool{
 		"bool": true,
@@ -116,6 +115,11 @@ func bareReturn(list []ast.Stmt) (found bool) {
 	}
 
 	return
+}
+
+// breakingComment reports whether c must stand on a line of its own: a //-style comment, which runs to the end of its line, or a /*-style comment holding a line break. A /*-style comment on one line needs no break and can sit inside a list or literal that prints on one line.
+func breakingComment(c *ast.Comment) bool {
+	return len(c.Text) > 1 && (c.Text[1] == '/' || strings.ContainsAny(c.Text, "\n\r"))
 }
 
 // capturedIn reports whether a function literal in n uses one of the names, or the address of one of them is taken in n.
@@ -366,6 +370,19 @@ func headAmbiguousList(list []ast.Expr) bool {
 	return slices.ContainsFunc(list, headAmbiguous)
 }
 
+// importGroupOfPath returns the import group of a path under StrictLayout: 0 for a standard library package (the first element of its path has no dot), 1 for another external package, and 2 for a package of the module own, when own is set. Own is tested first, since a module path such as forkmat/... has no dot in its first element and would otherwise count as standard library.
+func importGroupOfPath(path, own string) int {
+	if own != "" && (path == own || strings.HasPrefix(path, own+"/")) {
+		return 2
+	}
+
+	if first, _, _ := strings.Cut(path, "/"); !strings.Contains(first, ".") {
+		return 0
+	}
+
+	return 1
+}
+
 // importPath returns the path of an import spec, without its quotes.
 func importPath(s *ast.ImportSpec) string {
 	if p, err := strconv.Unquote(s.Path.Value); err == nil {
@@ -373,6 +390,11 @@ func importPath(s *ast.ImportSpec) string {
 	}
 
 	return s.Path.Value
+}
+
+// importGroup returns the import group of an import spec (see importGroupOfPath).
+func importGroup(s *ast.ImportSpec, own string) int {
+	return importGroupOfPath(importPath(s), own)
 }
 
 // isGoOrDefer reports whether s is a go or defer statement.
@@ -383,6 +405,32 @@ func isGoOrDefer(s ast.Stmt) bool {
 	}
 
 	return false
+}
+
+// keepParens reports whether x, printed where an operator of precedence prec1 binds, must keep parentheses. Primary expressions never need them. Types, composite and function literals, and unary <- and ~ always keep theirs: for those, dropping the parentheses could change how the code parses. A parenthesized typed composite literal also keeps its parentheses wherever one appears inside, so that a control clause still parses. An expression whose right end is a function type whose result the following token would extend also keeps its parentheses, however the precedence looks: (x * func()) * y must not drop them, or the y is read as the result type.
+func keepParens(x ast.Expr, prec1 int) bool {
+	if hasCompositeLit(x) {
+		return true
+	}
+
+	for _, tok := range []token.Token{token.PERIOD, token.LBRACK, token.LPAREN, token.MUL, token.ARROW} {
+		if continuesResult(x, tok) {
+			return true
+		}
+	}
+
+	switch x := x.(type) {
+	case *ast.BasicLit, *ast.CallExpr, *ast.Ident, *ast.IndexExpr, *ast.IndexListExpr, *ast.SelectorExpr, *ast.SliceExpr, *ast.TypeAssertExpr:
+		return false
+	case *ast.BinaryExpr:
+		return x.Op.Precedence() < prec1
+	case *ast.StarExpr:
+		return token.UnaryPrec < prec1
+	case *ast.UnaryExpr:
+		return x.Op == token.ARROW || x.Op == token.TILDE || token.UnaryPrec < prec1
+	}
+
+	return true
 }
 
 // kindOf returns the kind of s.
@@ -665,6 +713,25 @@ func (p *printer) afterOpenBrace() bool {
 	return false
 }
 
+// breakingCommentIn reports whether a comment starting in [from, to) must stand on a line of its own (see breakingComment).
+func (p *printer) breakingCommentIn(from, to token.Pos) bool {
+	if !from.IsValid() || !to.IsValid() || to <= from {
+		return false
+	}
+
+	cs := p.allComments
+
+	for i := sort.Search(len(cs), func(i int) bool {
+		return cs[i].Pos() >= from
+	}); i < len(cs) && cs[i].Pos() < to; i++ {
+		if slices.ContainsFunc(cs[i].List, breakingComment) {
+			return true
+		}
+	}
+
+	return false
+}
+
 // commentIn reports whether a comment starts in the source range [from, to).
 func (p *printer) commentIn(from, to token.Pos) bool {
 	if !from.IsValid() || !to.IsValid() || to <= from {
@@ -699,30 +766,6 @@ func (p *printer) commentInExcept(from, to token.Pos, except *ast.CommentGroup) 
 	return p.commentInExcepts(from, to, {except})
 }
 
-// breakingComment reports whether c must stand on a line of its own: a //-style comment, which runs to the end of its line, or a /*-style comment holding a line break. A /*-style comment on one line needs no break and can sit inside a list or literal that prints on one line.
-func breakingComment(c *ast.Comment) bool {
-	return len(c.Text) > 1 && (c.Text[1] == '/' || strings.ContainsAny(c.Text, "\n\r"))
-}
-
-// breakingCommentIn reports whether a comment starting in [from, to) must stand on a line of its own (see breakingComment).
-func (p *printer) breakingCommentIn(from, to token.Pos) bool {
-	if !from.IsValid() || !to.IsValid() || to <= from {
-		return false
-	}
-
-	cs := p.allComments
-
-	for i := sort.Search(len(cs), func(i int) bool {
-		return cs[i].Pos() >= from
-	}); i < len(cs) && cs[i].Pos() < to; i++ {
-		if slices.ContainsFunc(cs[i].List, breakingComment) {
-			return true
-		}
-	}
-
-	return false
-}
-
 // commentLenIn returns the length of the comments starting in [from, to), with one blank for the separator before each.
 func (p *printer) commentLenIn(from, to token.Pos) (n int) {
 	if !from.IsValid() || !to.IsValid() || to <= from {
@@ -740,6 +783,36 @@ func (p *printer) commentLenIn(from, to token.Pos) (n int) {
 	}
 
 	return
+}
+
+// parenExpr prints a parenthesized expression. The parentheses are dropped when the precedence of the context already groups the expression (see keepParens), and any chain of parentheses collapses to a single pair.
+func (p *printer) parenExpr(x *ast.ParenExpr, prec1, depth int) {
+	inner := x.X
+
+	for {
+		px, ok := inner.(*ast.ParenExpr)
+		if !ok {
+			break
+		}
+
+		inner = px.X
+	}
+
+	if !keepParens(inner, prec1) {
+		p.expr1(inner.Pos(), inner, prec1, depth)
+		return
+	}
+
+	p.print(token.LPAREN)
+
+	p.exprLev++
+
+	p.expr0(inner, reduceDepth(depth))
+
+	p.exprLev--
+
+	p.setPos(x.Rparen)
+	p.print(token.RPAREN)
 }
 
 // strict reports whether the printer lays out code with StrictLayout.
@@ -983,94 +1056,6 @@ func (p *printer) strictFields(list []*ast.Field) []*ast.Field {
 	return out
 }
 
-// sortedStructTag returns lit with the keys of its struct tag sorted alphabetically, each key with its value as written, or lit itself when the tag does not parse as key:"value" pairs (see reflect.StructTag). The sort is stable, so a repeated key keeps its relative order and a lookup still finds the same first value. A tag spelled with double quotes stays double-quoted; a raw tag becomes a double-quoted string when a value holds a backquote.
-func sortedStructTag(lit *ast.BasicLit) *ast.BasicLit {
-	s, err := strconv.Unquote(lit.Value)
-	if err != nil {
-		return lit
-	}
-
-	type pair struct {
-		key, text string
-	}
-
-	var pairs []pair
-
-	for i := 0; i < len(s); {
-		for i < len(s) && s[i] == ' ' {
-			i++
-		}
-
-		if i >= len(s) {
-			break
-		}
-
-		start := i
-
-		for i < len(s) && s[i] > ' ' && s[i] != ':' && s[i] != '"' && s[i] != 0x7f {
-			i++
-		}
-
-		if i == start || i+1 >= len(s) || s[i] != ':' || s[i+1] != '"' {
-			return lit // malformed: no key, or no quoted value after it
-		}
-
-		key := s[start:i]
-		i++ // the colon
-
-		j := i + 1
-
-		for j < len(s) && s[j] != '"' {
-			if s[j] == '\\' {
-				j++
-			}
-
-			j++
-		}
-
-		if j >= len(s) {
-			return lit // malformed: unterminated value
-		}
-
-		pairs = append(pairs, pair{key, s[start : j+1]})
-		i = j + 1
-	}
-
-	if len(pairs) < 2 {
-		return lit
-	}
-
-	slices.SortStableFunc(pairs, func(a, b pair) int {
-		return strings.Compare(a.key, b.key)
-	})
-
-	texts := make([]string, len(pairs))
-
-	for i, pr := range pairs {
-		texts[i] = pr.text
-	}
-
-	joined := strings.Join(texts, " ")
-
-	var value string
-
-	if lit.Value[0] == '`' && !strings.Contains(joined, "`") {
-		value = "`" + joined + "`"
-	} else {
-		value = strconv.Quote(joined)
-	}
-
-	if value == lit.Value {
-		return lit
-	}
-
-	return &ast.BasicLit{
-		ValuePos: lit.ValuePos,
-		Kind: lit.Kind,
-		Value: value,
-	}
-}
-
 // strictFitsOneLine reports whether a composite literal is printed on one line under StrictLayout: it holds no comment that must stand on a line of its own, and its type and elements each fit, with the whole literal within strictMaxSize. A literal that initialises fields by name (T{X: 1}) is never on one line, unless its type is a map type, whose keys are not fields.
 func (p *printer) strictFitsOneLine(x *ast.CompositeLit) bool {
 	if x.Incomplete || p.breakingCommentIn(x.Lbrace, x.Rbrace) {
@@ -1106,6 +1091,43 @@ func (p *printer) strictFitsOneLine(x *ast.CompositeLit) bool {
 	}
 
 	return size <= strictMaxSize
+}
+
+// strictImportSpecs returns the specs of an import declaration in the order StrictLayout prints them: standard library packages first, then other external packages, then packages of the file's own module (see Config.OwnModule), each group sorted by path and then by name. A declaration with a comment inside keeps its order: the printer flushes comments in source order, so printing the specs in another order would strand them, which is why forkmat sorts commented blocks in the source before printing (see importsort.go in cmd/forkmat).
+func (p *printer) strictImportSpecs(d *ast.GenDecl) []ast.Spec {
+	if p.commentIn(d.Pos(), d.End()) {
+		return d.Specs
+	}
+
+	specs := slices.Clone(d.Specs)
+
+	slices.SortStableFunc(specs, func(a, b ast.Spec) int {
+		sa, sb := mustBe[*ast.ImportSpec](a), mustBe[*ast.ImportSpec](b)
+
+		if ga, gb := importGroup(sa, p.OwnModule), importGroup(sb, p.OwnModule); ga != gb {
+			if ga < gb {
+				return -1
+			}
+
+			return 1
+		}
+
+		if c := strings.Compare(importPath(sa), importPath(sb)); c != 0 {
+			return c
+		}
+
+		name := func(s *ast.ImportSpec) string {
+			if s.Name == nil {
+				return ""
+			}
+
+			return s.Name.Name
+		}
+
+		return strings.Compare(name(sa), name(sb))
+	})
+
+	return specs
 }
 
 // strictSingleSpec reports whether a parenthesized declaration with one spec is printed without its parentheses under StrictLayout: a group of one spec, with no comment inside its parentheses, reads as the single declaration it holds.
@@ -1222,7 +1244,13 @@ func (p *printer) strictSortedMapElts(x *ast.CompositeLit) []ast.Expr {
 	}
 
 	slices.SortStableFunc(elts, func(a, b keyed) int {
-		return compareMapKeys({a.rank, a.key}, {b.rank, b.key})
+		return compareMapKeys({
+			rank: a.rank,
+			key: a.key,
+		}, {
+			rank: b.rank,
+			key: b.key,
+		})
 	})
 
 	out := make([]ast.Expr, len(elts))
@@ -1339,119 +1367,6 @@ func (p *printer) strictShortVars(list []ast.Stmt) (out []ast.Stmt) {
 	return
 }
 
-// importGroupOfPath returns the import group of a path under StrictLayout: 0 for a standard library package (the first element of its path has no dot), 1 for another external package, and 2 for a package of the module own, when own is set. Own is tested first, since a module path such as forkmat/... has no dot in its first element and would otherwise count as standard library.
-func importGroupOfPath(path, own string) int {
-	if own != "" && (path == own || strings.HasPrefix(path, own+"/")) {
-		return 2
-	}
-
-	first, _, _ := strings.Cut(path, "/")
-
-	if !strings.Contains(first, ".") {
-		return 0
-	}
-
-	return 1
-}
-
-// importGroup returns the import group of an import spec (see importGroupOfPath).
-func importGroup(s *ast.ImportSpec, own string) int {
-	return importGroupOfPath(importPath(s), own)
-}
-
-// strictImportSpecs returns the specs of an import declaration in the order StrictLayout prints them: standard library packages first, then other external packages, then packages of the file's own module (see Config.OwnModule), each group sorted by path and then by name. A declaration with a comment inside keeps its order: the printer flushes comments in source order, so printing the specs in another order would strand them, which is why forkmat sorts commented blocks in the source before printing (see importsort.go in cmd/forkmat).
-func (p *printer) strictImportSpecs(d *ast.GenDecl) []ast.Spec {
-	if p.commentIn(d.Pos(), d.End()) {
-		return d.Specs
-	}
-
-	specs := slices.Clone(d.Specs)
-
-	slices.SortStableFunc(specs, func(a, b ast.Spec) int {
-		sa, sb := mustBe[*ast.ImportSpec](a), mustBe[*ast.ImportSpec](b)
-
-		if ga, gb := importGroup(sa, p.OwnModule), importGroup(sb, p.OwnModule); ga != gb {
-			if ga < gb {
-				return -1
-			}
-
-			return 1
-		}
-
-		if c := strings.Compare(importPath(sa), importPath(sb)); c != 0 {
-			return c
-		}
-
-		name := func(s *ast.ImportSpec) string {
-			if s.Name == nil {
-				return ""
-			}
-
-			return s.Name.Name
-		}
-
-		return strings.Compare(name(sa), name(sb))
-	})
-
-	return specs
-}
-
-// keepParens reports whether x, printed where an operator of precedence prec1 binds, must keep parentheses. Primary expressions never need them. Types, composite and function literals, and unary <- and ~ always keep theirs: for those, dropping the parentheses could change how the code parses. A parenthesized typed composite literal also keeps its parentheses wherever one appears inside, so that a control clause still parses. An expression whose right end is a function type whose result the following token would extend also keeps its parentheses, however the precedence looks: (x * func()) * y must not drop them, or the y is read as the result type.
-func keepParens(x ast.Expr, prec1 int) bool {
-	if hasCompositeLit(x) {
-		return true
-	}
-
-	for _, tok := range []token.Token{token.PERIOD, token.LBRACK, token.LPAREN, token.MUL, token.ARROW} {
-		if continuesResult(x, tok) {
-			return true
-		}
-	}
-
-	switch x := x.(type) {
-	case *ast.BasicLit, *ast.CallExpr, *ast.Ident, *ast.IndexExpr, *ast.IndexListExpr, *ast.SelectorExpr, *ast.SliceExpr, *ast.TypeAssertExpr:
-		return false
-	case *ast.BinaryExpr:
-		return x.Op.Precedence() < prec1
-	case *ast.StarExpr:
-		return token.UnaryPrec < prec1
-	case *ast.UnaryExpr:
-		return x.Op == token.ARROW || x.Op == token.TILDE || token.UnaryPrec < prec1
-	}
-
-	return true
-}
-
-// parenExpr prints a parenthesized expression. The parentheses are dropped when the precedence of the context already groups the expression (see keepParens), and any chain of parentheses collapses to a single pair.
-func (p *printer) parenExpr(x *ast.ParenExpr, prec1, depth int) {
-	inner := x.X
-
-	for {
-		px, ok := inner.(*ast.ParenExpr)
-		if !ok {
-			break
-		}
-
-		inner = px.X
-	}
-
-	if !keepParens(inner, prec1) {
-		p.expr1(inner.Pos(), inner, prec1, depth)
-		return
-	}
-
-	p.print(token.LPAREN)
-
-	p.exprLev++
-
-	p.expr0(inner, reduceDepth(depth))
-
-	p.exprLev--
-
-	p.setPos(x.Rparen)
-	p.print(token.RPAREN)
-}
-
 // shownOperand returns the operand e as it prints when it is an operand of an operator of precedence prec1: if its parentheses are dropped, the naked operand, otherwise e itself.
 func shownOperand(e ast.Expr, prec1 int) ast.Expr {
 	px, ok := e.(*ast.ParenExpr)
@@ -1500,7 +1415,7 @@ func leftmostPos(e ast.Expr, prec int) token.Pos {
 }
 
 // elemSpan returns the source range of e as it prints under StrictLayout.
-func (p *printer) elemSpan(e ast.Expr) (token.Pos, token.Pos) {
+func (*printer) elemSpan(e ast.Expr) (token.Pos, token.Pos) {
 	return leftmostPos(e, token.LowestPrec), e.End()
 }
 
@@ -1579,7 +1494,6 @@ func (p *printer) strictExprList(list []ast.Expr, depth int, mode exprListMode, 
 
 	if len(list) > 0 && mode&commaTerm != 0 {
 		p.print(token.COMMA)
-
 		// a comment before the closing token is written now, so that the line break queued below comes after it; a /*-style comment on the last element's line would otherwise swallow the break, and the closing token would follow the comment. The token is RPAREN, so that no extra line break follows the comment: the break below is the only one.
 		if next0.IsValid() {
 			wroteNewline, _ = p.flush(p.posFor(next0), token.RPAREN)
@@ -1593,6 +1507,96 @@ func (p *printer) strictExprList(list []ast.Expr, depth int, mode exprListMode, 
 	if mode&commaTerm != 0 && !wroteNewline {
 		// the closing token starts a new line
 		p.print(formfeed)
+	}
+}
+
+// sortedStructTag returns lit with the keys of its struct tag sorted alphabetically, each key with its value as written, or lit itself when the tag does not parse as key:"value" pairs (see reflect.StructTag). The sort is stable, so a repeated key keeps its relative order and a lookup still finds the same first value. A tag spelled with double quotes stays double-quoted; a raw tag becomes a double-quoted string when a value holds a backquote.
+func sortedStructTag(lit *ast.BasicLit) *ast.BasicLit {
+	type pair struct {
+		key, text string
+	}
+
+	s, err := strconv.Unquote(lit.Value)
+	if err != nil {
+		return lit
+	}
+
+	var pairs []pair
+
+	for i := 0; i < len(s); {
+		for i < len(s) && s[i] == ' ' {
+			i++
+		}
+
+		if i >= len(s) {
+			break
+		}
+
+		start := i
+
+		for i < len(s) && s[i] > ' ' && s[i] != ':' && s[i] != '"' && s[i] != 0x7f {
+			i++
+		}
+
+		if i == start || i+1 >= len(s) || s[i] != ':' || s[i+1] != '"' {
+			return lit // malformed: no key, or no quoted value after it
+		}
+
+		key := s[start:i]
+		i++ // the colon
+		j := i + 1
+
+		for j < len(s) && s[j] != '"' {
+			if s[j] == '\\' {
+				j++
+			}
+
+			j++
+		}
+
+		if j >= len(s) {
+			return lit // malformed: unterminated value
+		}
+
+		pairs = append(pairs, {
+			key: key,
+			text: s[start : j+1],
+		})
+		i = j + 1
+	}
+
+	if len(pairs) < 2 {
+		return lit
+	}
+
+	slices.SortStableFunc(pairs, func(a, b pair) int {
+		return strings.Compare(a.key, b.key)
+	})
+
+	texts := make([]string, len(pairs))
+
+	for i, pr := range pairs {
+		texts[i] = pr.text
+	}
+
+	joined := strings.Join(texts, " ")
+
+	var value string
+
+	if lit.Value[0] == '`' && !strings.Contains(joined, "`") {
+		value = "`" + joined + "`"
+	} else {
+		value = strconv.Quote(joined)
+	}
+
+	if value == lit.Value {
+		return lit
+	}
+
+	return {
+		ValuePos: lit.ValuePos,
+		Kind: lit.Kind,
+		Value: value,
 	}
 }
 
@@ -1729,7 +1733,6 @@ func (p *printer) strictGroupDecls(list []ast.Decl) []ast.Decl {
 		return true
 	}
 	list = groupTypes(p, list, p.head, token.TYPE, always, declOf, wrap)
-
 	// constants join as types do, when no value takes its meaning from its place in the group (see constJoinable)
 	list = groupTypes(p, list, p.head, token.CONST, constJoinable, declOf, wrap)
 	list = groupTypes(p, list, p.head, token.VAR, always, declOf, wrap)

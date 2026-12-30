@@ -2,11 +2,12 @@ package main
 
 import (
 	"bytes"
-	"forkmat/go/printer"
 	"go/parser"
 	"go/token"
 	"strings"
 	"testing"
+
+	"forkmat/go/printer"
 )
 
 // mergeText returns src with its adjacent cases merged, printed with white space collapsed.

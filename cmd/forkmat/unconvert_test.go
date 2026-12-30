@@ -2,11 +2,12 @@ package main
 
 import (
 	"bytes"
-	"forkmat/go/printer"
 	"go/parser"
 	"go/token"
 	"strings"
 	"testing"
+
+	"forkmat/go/printer"
 )
 
 // unconvertText returns src with its redundant conversions removed, printed without comments changing layout.

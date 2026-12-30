@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"forkmat/go/printer"
 	"go/parser"
 	"go/token"
 	"go/types"
@@ -10,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"forkmat/go/printer"
 )
 
 // TestRangeLoopsNeedGo122 checks that a module older than go 1.22 keeps its index loops, since range over an integer does not compile there.
@@ -20,8 +21,14 @@ func TestRangeLoopsNeedGo122(t *testing.T) {
 		version string
 		rewrite bool
 	}{
-		{"1.19", false},
-		{"1.22", true},
+		{
+			version: "1.19",
+			rewrite: false,
+		},
+		{
+			version: "1.22",
+			rewrite: true,
+		},
 	} {
 		dir := t.TempDir()
 

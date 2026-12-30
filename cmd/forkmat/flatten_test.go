@@ -2,11 +2,12 @@ package main
 
 import (
 	"bytes"
-	"forkmat/go/printer"
 	"go/parser"
 	"go/token"
 	"strings"
 	"testing"
+
+	"forkmat/go/printer"
 )
 
 // TestFlattenKeepsHeaderNames checks that -strict does not move a declaration into a switch header when a clause that -flatten moved out after the switch still uses the name.

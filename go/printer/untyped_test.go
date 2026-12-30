@@ -1,25 +1,50 @@
 package printer_test
 
 import (
-	"forkmat/go/printer"
 	"go/parser"
 	"go/token"
 	"strings"
 	"testing"
+
+	"forkmat/go/printer"
 )
 
 func TestStrictUntypedLitParens(t *testing.T) {
 	for _, tt := range []struct {
 		src, want string
 	}{
-		{"if (x != {1}) {\n}", "if x != {1} {\n}"},
-		{"for (x == {}) {\n}", "for x == {} {\n}"},
-		{"switch (x == {}) {\n}", "switch x == {} {\n}"},
-		{"if ok && (x != {1}) {\n}", "if ok && x != {1} {\n}"},
-		{"y = (x == {})", "y = x == {}"},
-		{"if ({} == x) {\n}", "if ({} == x) {\n}"},
-		{"if ({} == x) && ok {\n}", "if ({} == x && ok) {\n}"},
-		{"if x == (T{}) {\n}", "if x == (T{}) {\n}"},
+		{
+			src: "if (x != {1}) {\n}",
+			want: "if x != {1} {\n}",
+		},
+		{
+			src: "for (x == {}) {\n}",
+			want: "for x == {} {\n}",
+		},
+		{
+			src: "switch (x == {}) {\n}",
+			want: "switch x == {} {\n}",
+		},
+		{
+			src: "if ok && (x != {1}) {\n}",
+			want: "if ok && x != {1} {\n}",
+		},
+		{
+			src: "y = (x == {})",
+			want: "y = x == {}",
+		},
+		{
+			src: "if ({} == x) {\n}",
+			want: "if ({} == x) {\n}",
+		},
+		{
+			src: "if ({} == x) && ok {\n}",
+			want: "if ({} == x && ok) {\n}",
+		},
+		{
+			src: "if x == (T{}) {\n}",
+			want: "if x == (T{}) {\n}",
+		},
 	} {
 		src := "package p\n\nfunc f() {\n\t" + strings.ReplaceAll(tt.src, "\n", "\n\t") + "\n}\n"
 		fset := token.NewFileSet()

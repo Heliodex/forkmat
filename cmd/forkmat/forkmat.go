@@ -6,9 +6,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"forkmat/go/printer"
-	"forkmat/internal/diff"
-	"forkmat/internal/telemetry/counter"
 	"go/ast"
 	"go/parser"
 	"go/scanner"
@@ -25,6 +22,10 @@ import (
 	"strings"
 
 	"golang.org/x/sync/semaphore"
+
+	"forkmat/go/printer"
+	"forkmat/internal/diff"
+	"forkmat/internal/telemetry/counter"
 )
 
 type (
@@ -53,12 +54,10 @@ type (
 const (
 	// Keep these in sync with go/format/format.go.
 	tabWidth = 8
-
 	// printerNormalizeLiterals means to canonicalize literals while printing: number prefixes, digits, underscores and exponents, and the escapes of string and rune literals. See https://golang.org/doc/go1.13#gofmt.
 	//
 	// This value is defined in go/printer specifically for go/format and cmd/gofmt.
 	printerNormalizeLiterals = 1 << 30
-
 	// exclusive is a weight that can be passed to a sequencer to cause a task to be executed without any other concurrent tasks.
 	exclusive = -1
 )
@@ -89,16 +88,12 @@ var (
 	compositeFlag = flag.Bool("composite", false, "apply the fixes of the composite analyzer, which keys unkeyed composite literals of imported struct types (see modernise.go)")
 	allFlag = flag.Bool("all", false, "enable -strict, -s, -modernise, -vetfix, -inline, -composite, -constants, -unused, -unconvert, -flatten, -namedresults, -wsl, -testnames, -mergecases, -omitcases and -omittypes")
 	strict = flag.Bool("strict", false, "lay out code from the AST alone, ignoring the source's line breaks (see go/printer/strict.go)")
-
 	// debugging
 	cpuprofile = flag.String("cpuprofile", "", "write cpu profile to this file")
-
 	// errors
 	errFormattingDiffers = errors.New("formatting differs from forkmat's")
-
 	// printerMode may gain printer.StrictLayout from the -strict flag.
 	printerMode = printer.UseSpaces | printer.TabIndent | printerNormalizeLiterals
-
 	// fdSem guards the number of concurrently-open file descriptors.
 	//
 	// For now, this is arbitrarily set to 200, based on the observation that many platforms default to a kernel limit of 256. Ideally, perhaps we should derive it from rlimit on platforms that support that system call.
@@ -286,7 +281,6 @@ func formatSource(filename string, src []byte, fragmentOk, fromDisk bool, r *rep
 	}
 
 	rewritable := sourceAdj == nil && !generated
-
 	if suite := enabledSuite(); len(suite) > 0 && rewritable {
 		// -modernise and -vetfix apply the fixes of their analyzers to the source, and the file is parsed again from the result (see modernise.go)
 		if out := modernise(filename, src, suite); !bytes.Equal(out, src) {
@@ -470,7 +464,6 @@ func formatSource(filename string, src []byte, fragmentOk, fromDisk bool, r *rep
 	}
 
 	ast.SortImports(fileSet, file)
-
 	// -s simplifies; -all enables it for files the fork's passes may rewrite, so a generated file keeps the standard layout gofmt -s would also leave alone here: an explicit -s still applies to it, as it does upstream
 	if *simplifyAST || *allFlag && rewritable {
 		simplify(file)
@@ -683,7 +676,6 @@ func writeFile(filename string, orig, formatted []byte, perm fs.FileMode) error 
 			restoreFail(erro)
 			return err
 		}
-
 		// Original contents restored.
 		os.Remove(bakname)
 
@@ -694,7 +686,6 @@ func writeFile(filename string, orig, formatted []byte, perm fs.FileMode) error 
 		restoreFail(err)
 		return err
 	}
-
 	// File updated.
 	os.Remove(bakname)
 

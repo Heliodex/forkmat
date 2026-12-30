@@ -241,8 +241,8 @@ func MustLinkExternalWithoutHostObj(goos, goarch string) bool {
 	return MustLinkExternal(goos, goarch, true)
 }
 
-func (p OSArch) String() string {
-	return p.GOOS + "/" + p.GOARCH
+func (a OSArch) String() string {
+	return a.GOOS + "/" + a.GOARCH
 }
 
 // RaceDetectorSupported reports whether goos/goarch supports the race detector. There is a copy of this function in cmd/dist/test.go. Race detector only supports 48-bit VMA on arm64. But it will always return true for arm64, because we don't have VMA size information during the compile time.

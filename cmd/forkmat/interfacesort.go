@@ -174,7 +174,6 @@ func sortInterfaceMethods(fset *token.FileSet, file *ast.File, src []byte) []byt
 	if len(edits) == 0 {
 		return src
 	}
-
 	// an interface inside a method signature of another interface sorts within the outer one's segment, which moves whole: keep the edits that do not overlap, outermost first
 	slices.SortStableFunc(edits, func(a, b edit) int {
 		if a.start != b.start {

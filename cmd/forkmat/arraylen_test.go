@@ -2,12 +2,13 @@ package main
 
 import (
 	"bytes"
-	"forkmat/go/printer"
 	"go/parser"
 	"go/token"
 	"go/types"
 	"strings"
 	"testing"
+
+	"forkmat/go/printer"
 )
 
 // arrayLenText returns src with its array lengths written out, printed with white space collapsed.

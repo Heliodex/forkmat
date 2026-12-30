@@ -17,7 +17,6 @@ func TestReorderedSourceFollowsItsSource(t *testing.T) {
 	if err := os.WriteFile(path, disk, 0o644); err != nil {
 		t.Fatal(err)
 	}
-
 	// the sibling's request, for the file as it is on disk
 	reorderedSource(token.NewFileSet(), path, disk)
 

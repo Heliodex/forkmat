@@ -12,26 +12,66 @@ func TestOmitTypes(t *testing.T) {
 	tests := []struct {
 		name, goVersion, in, want string
 	}{
-		{"declaration", "1.28", "var a P = P{1, 2}", "var a P = {1, 2}"},
-		{"pointer", "1.28", "var a *P = &P{}", "var a *P = {}"},
 		{
-			"return",
-			"1.28",
-			"func f() (P, *P) {\n\treturn P{}, &P{1, 2}\n}",
-			"func f() (P, *P) {\n\treturn {}, {1, 2}\n}",
+			name: "declaration",
+			goVersion: "1.28",
+			in: "var a P = P{1, 2}",
+			want: "var a P = {1, 2}",
 		},
 		{
-			"field of a literal that keeps its type",
-			"1.28",
-			"type c struct{ p, q P }\n\nvar a = c{p: P{1, 2}, q: P{}}",
-			"type c struct{ p, q P }\n\nvar a = c{p: {1, 2}, q: {}}",
+			name: "pointer",
+			goVersion: "1.28",
+			in: "var a *P = &P{}",
+			want: "var a *P = {}",
 		},
-		{"no context", "1.28", "func f() {\n\ta := P{}\n\t_ = a\n}", "func f() {\n\ta := P{}\n\t_ = a\n}"},
-		{"unresolved type", "1.28", "func f() {\n\tF(T{})\n}", "func f() {\n\tF(T{})\n}"},
-		{"interface", "1.28", "var a any = P{}", "var a any = P{}"},
-		{"inferred type argument", "1.28", "func f() {\n\tg(P{}, P{})\n}", "func f() {\n\tg(P{}, P{})\n}"},
-		{"comment in type", "1.28", "var a P = P /* c */ {}", "var a P = P /* c */ {}"},
-		{"old module", "1.27", "var a P = P{}", "var a P = P{}"},
+		{
+			name: "return",
+			goVersion: "1.28",
+			in: "func f() (P, *P) {\n\treturn P{}, &P{1, 2}\n}",
+			want: "func f() (P, *P) {\n\treturn {}, {1, 2}\n}",
+		},
+		{
+			name: "field of a literal that keeps its type",
+			goVersion: "1.28",
+			in: "type c struct{ p, q P }\n\nvar a = c{p: P{1, 2}, q: P{}}",
+			want: "type c struct{ p, q P }\n\nvar a = c{p: {1, 2}, q: {}}",
+		},
+		{
+			name: "no context",
+			goVersion: "1.28",
+			in: "func f() {\n\ta := P{}\n\t_ = a\n}",
+			want: "func f() {\n\ta := P{}\n\t_ = a\n}",
+		},
+		{
+			name: "unresolved type",
+			goVersion: "1.28",
+			in: "func f() {\n\tF(T{})\n}",
+			want: "func f() {\n\tF(T{})\n}",
+		},
+		{
+			name: "interface",
+			goVersion: "1.28",
+			in: "var a any = P{}",
+			want: "var a any = P{}",
+		},
+		{
+			name: "inferred type argument",
+			goVersion: "1.28",
+			in: "func f() {\n\tg(P{}, P{})\n}",
+			want: "func f() {\n\tg(P{}, P{})\n}",
+		},
+		{
+			name: "comment in type",
+			goVersion: "1.28",
+			in: "var a P = P /* c */ {}",
+			want: "var a P = P /* c */ {}",
+		},
+		{
+			name: "old module",
+			goVersion: "1.27",
+			in: "var a P = P{}",
+			want: "var a P = P{}",
+		},
 	}
 
 	for _, tt := range tests {

@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"forkmat/go/printer"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -10,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"forkmat/go/printer"
 )
 
 // TestSelectDefaultLast checks that the default clause of a select goes last, like a switch's, unless a comment would be stranded by the move.

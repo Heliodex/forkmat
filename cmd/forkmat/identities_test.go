@@ -2,12 +2,13 @@ package main
 
 import (
 	"bytes"
-	"forkmat/go/printer"
 	"go/parser"
 	"go/token"
 	"go/types"
 	"strings"
 	"testing"
+
+	"forkmat/go/printer"
 )
 
 // identitiesText returns src with its bool and nil identities rewritten, printed with white space collapsed, so that layout does not matter.
@@ -96,7 +97,7 @@ func TestBoolIdentities(t *testing.T) {
 		{
 			name: "platform constant conditions are kept",
 			src: "package p\n\nconst goos = \"linux\"\n\nfunc f(x bool) bool {\n\t_ = x && goos != \"js\" && goos != \"wasip1\"\n\t_ = x || goos == \"windows\"\n\treturn x\n}\n",
-			want: "package p const goos = \"linux\" func f(x bool) bool { _ = x && goos != \"js\" && goos != \"wasip1\" _ = x || goos == \"windows\" return x }",
+			want: `package p const goos = "linux" func f(x bool) bool { _ = x && goos != "js" && goos != "wasip1" _ = x || goos == "windows" return x }`,
 		},
 		{
 			name: "named constants are kept",

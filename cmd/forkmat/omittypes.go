@@ -15,7 +15,6 @@ import (
 // This file implements -omittypes: the type of a composite literal is removed where go1.28 can infer it from the assignment context, so var p Point = Point{1, 2} becomes var p Point = {1, 2}, and f(&Point{}) becomes f({}) where f takes a *Point.
 //
 // The rules of the language are left to the type checker: the types are removed, the package is checked again, and a removal is kept only when the literal still has the type it had, and the package has no new type error. It is applied to the printed source, since the layout of a literal can change once its type is gone, so the output is then formatted again.
-
 type (
 	// omission is a composite literal whose type may be removed. The offsets are those of the source.
 	omission struct {
@@ -100,7 +99,6 @@ func omissions(file *ast.File, info *types.Info, fset func(token.Pos) int, keep 
 		}
 
 		typ := types.TypeString(t, nil)
-
 		// a type that could not be resolved, such as one from a failed import, looks the same whether or not it can be inferred
 		if strings.Contains(typ, types.Typ[types.Invalid].String()) {
 			return
@@ -112,7 +110,6 @@ func omissions(file *ast.File, info *types.Info, fset func(token.Pos) int, keep 
 			rbrace: fset(lit.Rbrace),
 			typ: typ,
 		}
-
 		// a literal in the type of another, such as in an array length, goes with that type
 		if o.start < end {
 			return

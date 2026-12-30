@@ -54,7 +54,6 @@ type (
 		objs []any // the declarations that resolved references may point to
 		start, // where it starts, including its doc comment
 		end token.Pos // where it ends
-
 		method bool // a method: a function with a receiver
 		methodName string // the name of a method
 		sels []string // the names selected in its body, which may name other methods
@@ -67,13 +66,10 @@ const maxStrictRounds = 3
 var (
 	// moduleDepDirs remembers, for each module root, the directories of the packages its build depends on, by import path (see moduleDeps).
 	moduleDepDirs memo[string, map[string]string]
-
 	// modules remembers the result of enclosingModule for each directory it has been asked about.
 	modules memo[string, [2]string]
-
 	// packageDirs remembers the directory of each package found by packageDir, by its import path and the module it was imported from. The lookups are the slow part of the -strict passes: go/build runs go list for a package outside the standard library, and every file of a package imports the same packages again.
 	packageDirs memo[[2]string, string]
-
 	// predeclaredPure are the predeclared types, whose conversions have no side effects.
 	predeclaredPure = map[string]bool{
 		"bool": true,
@@ -96,7 +92,6 @@ var (
 		"uint8": true,
 		"uintptr": true,
 	}
-
 	// universeTypes are the predeclared type names.
 	universeTypes = map[string]bool{
 		"any": true,
@@ -122,7 +117,6 @@ var (
 		"uint8": true,
 		"uintptr": true,
 	}
-
 	// reordered remembers the reordered form of each source, by its file name and content (see reorderedSource).
 	reordered memo[reorderKey, []byte]
 )
@@ -147,8 +141,14 @@ func alphabeticalOrder(run []unit, deps, comps [][]int) (order []int) {
 
 	for t := range run {
 		for _, u := range deps[t] {
-			if a, b := compOf[t], compOf[u]; a != b && !seen[edge{a, b}] {
-				seen[edge{a, b}] = true
+			if a, b := compOf[t], compOf[u]; a != b && !seen[edge{
+				from: a,
+				to: b,
+			}] {
+				seen[edge{
+					from: a,
+					to: b,
+				}] = true
 				need[a]++
 				dependents[b] = append(dependents[b], a)
 			}
@@ -599,7 +599,6 @@ func hoistTypes(fset *token.FileSet, file *ast.File, src []byte, external map[st
 	}
 
 	decls := file.Decls
-
 	// imports, by the name each package is referred to with
 	imports := map[string]bool{}
 	l := layout{

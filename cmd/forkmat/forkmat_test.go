@@ -3,12 +3,13 @@ package main
 import (
 	"bytes"
 	"flag"
-	"forkmat/internal/diff"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"text/scanner"
+
+	"forkmat/internal/diff"
 )
 
 var update = flag.Bool("update", false, "update .golden files")

@@ -28,7 +28,6 @@ type (
 )
 
 // This file saves -modernise from type-checking a whole package for each of its files, function bodies included, only to find that there is nothing to fix, as is so for most files. Each package is checked and analysed once, and a file that no fix edits is left alone. A file that a fix does edit is checked and analysed on its own (see moderniseOnce), as is one that no longer has the source that was analysed, such as the output of an earlier round.
-
 var screens memo[screenKey, map[string]screened]
 
 // markFixable marks the files that the first fix of d edits, which is the one that is applied.

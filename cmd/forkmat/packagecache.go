@@ -28,7 +28,6 @@ type (
 )
 
 // This file caches what a type check of a file needs from the rest of its package. Every file of a package is checked with all the others, several times over, so without the caches the parsing grows with the square of the package's size. A check needs one file set for all its files, so they all share one.
-
 var (
 	sharedFset = token.NewFileSet()
 	checkSiblings memo[siblingKey, *ast.File]
@@ -40,7 +39,10 @@ func listDir(dir string) listedDir {
 	return listedDirs.get(dir, func() listedDir {
 		pkg, err := build.Default.ImportDir(dir, 0)
 
-		return {pkg, err}
+		return {
+			pkg: pkg,
+			err: err,
+		}
 	})
 }
 

@@ -13,7 +13,7 @@ import (
 var goarches []string
 
 func main() {
-	const goarchPrefix = `var KnownArch = map[string]bool{`
+	const goarchPrefix = "var KnownArch = map[string]bool{"
 
 	data, err := os.ReadFile("../../internal/syslist/syslist.go")
 	if err != nil {

@@ -63,10 +63,26 @@ func TestGoDirective(t *testing.T) {
 	tests := []struct {
 		name, gomod, want string
 	}{
-		{"patch version", "module m\n\ngo 1.27.2\n", "go1.27"},
-		{"minor version", "module m\n\ngo 1.21\n", "go1.21"},
-		{"no go directive", "module m\n", ""},
-		{"invalid version", "module m\n\ngo 1\n", ""},
+		{
+			name: "patch version",
+			gomod: "module m\n\ngo 1.27.2\n",
+			want: "go1.27",
+		},
+		{
+			name: "minor version",
+			gomod: "module m\n\ngo 1.21\n",
+			want: "go1.21",
+		},
+		{
+			name: "no go directive",
+			gomod: "module m\n",
+			want: "",
+		},
+		{
+			name: "invalid version",
+			gomod: "module m\n\ngo 1\n",
+			want: "",
+		},
 	}
 
 	for _, tt := range tests {
@@ -106,7 +122,6 @@ func TestCrossFileTypes(t *testing.T) {
 		// Component is an alias for Owner, and Source is a struct, both declared in b.go. Their types are different, so the comparison must stay a loop: slices.Contains over []Component with a Source does not compile.
 		a = "package p\n\ntype Component = Owner\n\nfunc Add(comps []Component, src Source) bool {\n\tfor _, c := range comps {\n\t\tif c == src {\n\t\t\treturn true\n\t\t}\n\t}\n\n\treturn false\n}\n"
 		b = "package p\n\ntype Owner interface {\n\tOwns() bool\n}\n\ntype Source struct {\n\tId uint32\n}\n\nfunc (Source) Owns() bool { return true }\n"
-
 		// Here both types are declared in b.go, so the same types are compared, and the loop becomes slices.Contains.
 		same = "package p\n\nfunc Has(xs []Source, s Source) bool {\n\tfor _, x := range xs {\n\t\tif x == s {\n\t\t\treturn true\n\t\t}\n\t}\n\n\treturn false\n}\n"
 		sameWant = "package p\n\nimport \"slices\"\n\nfunc Has(xs []Source, s Source) bool {\n\treturn slices.Contains(xs, s)\n}\n"

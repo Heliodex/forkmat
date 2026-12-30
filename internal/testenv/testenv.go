@@ -8,9 +8,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"forkmat/internal/cfg"
-	"forkmat/internal/goarch"
-	"forkmat/internal/platform"
 	"go/build"
 	"os"
 	"os/exec"
@@ -20,6 +17,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"forkmat/internal/cfg"
+	"forkmat/internal/goarch"
+	"forkmat/internal/platform"
 )
 
 // SpecialBuildTypes are interesting build types that may affect linking.
@@ -161,7 +162,6 @@ var (
 
 		return string(bytes.TrimSpace(out)) == "1"
 	})
-
 	// NoSpecialBuildTypes indicates a standard, no cgo go build.
 	NoSpecialBuildTypes SpecialBuildTypes
 	flaky = flag.Bool("flaky", false, "run known-flaky tests too")

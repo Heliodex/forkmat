@@ -39,7 +39,8 @@ func dropRangeIndexOf(fset *token.FileSet, file *ast.File, rs *ast.RangeStmt, in
 	}
 
 	blanks := map[ast.Stmt]bool{}
-	commented := false
+
+	var commented bool
 
 	ast.Inspect(rs.Body, func(n ast.Node) bool {
 		if s, ok := n.(ast.Stmt); ok && blankAssignOf(s, info, obj) {
@@ -66,7 +67,7 @@ func dropRangeIndexOf(fset *token.FileSet, file *ast.File, rs *ast.RangeStmt, in
 			return
 		}
 
-		found := false
+		var found bool
 
 		for s := range blanks {
 			if as := s.(*ast.AssignStmt); as.Rhs[0] == ast.Expr(id) {
@@ -129,8 +130,7 @@ func mayDropRangeIndex(file *ast.File) (found bool) {
 		}
 
 		ast.Inspect(rs.Body, func(n ast.Node) bool {
-			as, isAssign := n.(*ast.AssignStmt)
-			if isAssign && as.Tok == token.ASSIGN && len(as.Lhs) == 1 && len(as.Rhs) == 1 && isIdent(as.Lhs[0], "_") && isIdent(as.Rhs[0], key.Name) {
+			if as, isAssign := n.(*ast.AssignStmt); isAssign && as.Tok == token.ASSIGN && len(as.Lhs) == 1 && len(as.Rhs) == 1 && isIdent(as.Lhs[0], "_") && isIdent(as.Rhs[0], key.Name) {
 				found = true
 			}
 

@@ -51,6 +51,18 @@ var (
 	orderedFiles memo[string, *ast.File]
 )
 
+// clauseBody returns the body of a clause of a switch, a type switch or a select.
+func clauseBody(s ast.Stmt) []ast.Stmt {
+	switch cl := s.(type) {
+	case *ast.CaseClause:
+		return cl.Body
+	case *ast.CommClause:
+		return cl.Body
+	}
+
+	return nil
+}
+
 // commentsKeepOrder reports whether the comments inside the clauses of list stay in their clauses once the clauses are in that order. The printer writes a comment before the first token that follows it in the source, so a comment is misplaced when a clause printed before its clause comes later in the source. The list may hold the clauses of a switch, a type switch or a select.
 func commentsKeepOrder(list []ast.Stmt, comments []*ast.CommentGroup) bool {
 	for p, s := range list {
@@ -148,58 +160,6 @@ func declaredNames(scope ast.Node) map[string]bool {
 	return names
 }
 
-// isDefaultClause reports whether s is the default clause of a switch, a type switch or a select.
-func isDefaultClause(s ast.Stmt) bool {
-	switch cl := s.(type) {
-	case *ast.CaseClause:
-		return cl.List == nil
-	case *ast.CommClause:
-		return cl.Comm == nil
-	}
-
-	return false
-}
-
-// clauseBody returns the body of a clause of a switch, a type switch or a select.
-func clauseBody(s ast.Stmt) []ast.Stmt {
-	switch cl := s.(type) {
-	case *ast.CaseClause:
-		return cl.Body
-	case *ast.CommClause:
-		return cl.Body
-	}
-
-	return nil
-}
-
-// defaultLast moves the default clause of body to the end of the switch or select. The default runs only when no other clause does, wherever it is written, so the move changes nothing; in a select it also evaluates nothing, and the other clauses keep their order and so their evaluation order. It is left in place when a fallthrough would change: when the default ends in one, or when the clause before it does, since that clause would then run a different clause. A select has no fallthrough, so the check is inert there.
-func defaultLast(body *ast.BlockStmt, comments []*ast.CommentGroup) {
-	at := -1
-
-	for i, cl := range body.List {
-		if isDefaultClause(cl) {
-			at = i
-		}
-	}
-
-	if at < 0 || at == len(body.List)-1 || !clausesHoldComments(body, comments) {
-		return
-	}
-
-	if endsInFallthrough(clauseBody(body.List[at])) || at > 0 && endsInFallthrough(clauseBody(body.List[at-1])) {
-		return
-	}
-
-	list := slices.Clone(body.List)
-	list = append(append(list[:at], list[at+1:]...), body.List[at])
-
-	if !commentsKeepOrder(list, comments) {
-		return
-	}
-
-	body.List = list
-}
-
 // exprText returns the source text of an expression, as the printer writes it.
 func exprText(e ast.Expr) string {
 	var buf bytes.Buffer
@@ -255,6 +215,46 @@ func indexConsts(files []*ast.File) map[string]int {
 	}
 
 	return index
+}
+
+// isDefaultClause reports whether s is the default clause of a switch, a type switch or a select.
+func isDefaultClause(s ast.Stmt) bool {
+	switch cl := s.(type) {
+	case *ast.CaseClause:
+		return cl.List == nil
+	case *ast.CommClause:
+		return cl.Comm == nil
+	}
+
+	return false
+}
+
+// defaultLast moves the default clause of body to the end of the switch or select. The default runs only when no other clause does, wherever it is written, so the move changes nothing; in a select it also evaluates nothing, and the other clauses keep their order and so their evaluation order. It is left in place when a fallthrough would change: when the default ends in one, or when the clause before it does, since that clause would then run a different clause. A select has no fallthrough, so the check is inert there.
+func defaultLast(body *ast.BlockStmt, comments []*ast.CommentGroup) {
+	at := -1
+
+	for i, cl := range body.List {
+		if isDefaultClause(cl) {
+			at = i
+		}
+	}
+
+	if at < 0 || at == len(body.List)-1 || !clausesHoldComments(body, comments) {
+		return
+	}
+
+	if endsInFallthrough(clauseBody(body.List[at])) || at > 0 && endsInFallthrough(clauseBody(body.List[at-1])) {
+		return
+	}
+
+	list := slices.Clone(body.List)
+	list = append(append(list[:at], list[at+1:]...), body.List[at])
+
+	if !commentsKeepOrder(list, comments) {
+		return
+	}
+
+	body.List = list
 }
 
 // likelyName reports whether a package imported as path is probably referred to as name, when the import has no name of its own: its last element, skipping a major version such as v2.
@@ -825,14 +825,14 @@ func switchCaseOrderSource(filename string, src []byte, file *ast.File) {
 	for _, d := range file.Decls {
 		ast.Inspect(d, func(n ast.Node) bool {
 			switch s := n.(type) {
+			case *ast.SelectStmt:
+				defaultLast(s.Body, file.Comments)
 			case *ast.SwitchStmt:
 				defaultLast(s.Body, file.Comments)
 				reorderSwitchCases(s.Body, env, d, file.Comments)
 			case *ast.TypeSwitchStmt:
 				defaultLast(s.Body, file.Comments)
 				reorderTypeSwitchCases(s.Body, typeExprs, file.Comments)
-			case *ast.SelectStmt:
-				defaultLast(s.Body, file.Comments)
 			}
 
 			return true

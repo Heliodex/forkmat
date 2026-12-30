@@ -5,6 +5,11 @@ import (
 	"go/token"
 )
 
+// blankAssign reports whether s is _ = name.
+func blankAssign(s *ast.AssignStmt, name string) bool {
+	return s.Tok == token.ASSIGN && len(s.Lhs) == 1 && len(s.Rhs) == 1 && isIdent(s.Lhs[0], "_") && isIdent(s.Rhs[0], name)
+}
+
 // emptyDecl returns the name and type of s if s declares x with an empty slice or map that var x T spells the same way: x := []T{}, x := map[K]V{}, x := make([]T, 0) or make([]T, 0, 0), or x := make(map[K]V) with no hint or a literal one. A make with a nonzero length or capacity allocates differently from nil, and a hint that is not a literal might have effects the make carries, so both keep their declarations.
 func emptyDecl(s ast.Stmt) (name *ast.Ident, typ ast.Expr, isMap, ok bool) {
 	as, ok := s.(*ast.AssignStmt)
@@ -13,26 +18,12 @@ func emptyDecl(s ast.Stmt) (name *ast.Ident, typ ast.Expr, isMap, ok bool) {
 	}
 
 	name, ok = as.Lhs[0].(*ast.Ident)
+
 	if !ok || name.Name == "_" {
 		return nil, nil, false, false
 	}
 
 	switch rhs := as.Rhs[0].(type) {
-	case *ast.CompositeLit:
-		if len(rhs.Elts) != 0 {
-			return nil, nil, false, false
-		}
-
-		switch t := rhs.Type.(type) {
-		case *ast.ArrayType:
-			if t.Len != nil {
-				return nil, nil, false, false
-			}
-
-			return name, t, false, true
-		case *ast.MapType:
-			return name, t, true, true
-		}
 	case *ast.CallExpr:
 		if !isBuiltinCall(rhs, "make") || rhs.Ellipsis.IsValid() || len(rhs.Args) == 0 {
 			return nil, nil, false, false
@@ -62,59 +53,24 @@ func emptyDecl(s ast.Stmt) (name *ast.Ident, typ ast.Expr, isMap, ok bool) {
 
 			return name, t, true, true
 		}
+	case *ast.CompositeLit:
+		if len(rhs.Elts) != 0 {
+			return nil, nil, false, false
+		}
+
+		switch t := rhs.Type.(type) {
+		case *ast.ArrayType:
+			if t.Len != nil {
+				return nil, nil, false, false
+			}
+
+			return name, t, false, true
+		case *ast.MapType:
+			return name, t, true, true
+		}
 	}
 
 	return nil, nil, false, false
-}
-
-// blankAssign reports whether s is _ = name.
-func blankAssign(s *ast.AssignStmt, name string) bool {
-	return s.Tok == token.ASSIGN && len(s.Lhs) == 1 && len(s.Rhs) == 1 && isIdent(s.Lhs[0], "_") && isIdent(s.Rhs[0], name)
-}
-
-// onlyNilSafeUses reports whether every use of the identifier name in list is one
-// that behaves the same for a nil slice and an empty one: an append assigned back to
-// the name, a range, a len or cap, or an index, or a blank assignment. Every occurrence must be such a use.
-func onlyNilSafeUses(list []ast.Stmt, name string) bool {
-	var safe, total int
-
-	for _, s := range list {
-		ast.Inspect(s, func(n ast.Node) bool {
-			if id, ok := n.(*ast.Ident); ok && id.Name == name {
-				total++
-			}
-
-			switch x := n.(type) {
-			case *ast.AssignStmt:
-				// x = append(x, ...)
-				if x.Tok == token.ASSIGN && len(x.Lhs) == 1 && len(x.Rhs) == 1 && isIdent(x.Lhs[0], name) {
-					if call, ok := x.Rhs[0].(*ast.CallExpr); ok && isBuiltinCall(call, "append") && len(call.Args) > 0 && isIdent(call.Args[0], name) {
-						safe += 2
-					}
-				}
-
-				if blankAssign(x, name) {
-					safe++
-				}
-			case *ast.RangeStmt:
-				if isIdent(x.X, name) {
-					safe++
-				}
-			case *ast.CallExpr:
-				if (isBuiltinCall(x, "len") || isBuiltinCall(x, "cap")) && len(x.Args) == 1 && isIdent(x.Args[0], name) {
-					safe++
-				}
-			case *ast.IndexExpr:
-				if isIdent(x.X, name) {
-					safe++
-				}
-			}
-
-			return true
-		})
-	}
-
-	return total == safe
 }
 
 // onlyNilSafeMapUses reports whether every use of the identifier name in list behaves the same for a nil map and an empty one: a range, a len, an index read, or a blank assignment. Writing to a nil map panics, so an index on the left of an assignment or an increment, a delete or clear, and every other use (a nil comparison, a return, a call argument, an address) keeps the declaration.
@@ -155,6 +111,51 @@ func onlyNilSafeMapUses(list []ast.Stmt, name string) bool {
 				}
 			case *ast.IndexExpr:
 				if isIdent(x.X, name) && !writes[x] {
+					safe++
+				}
+			}
+
+			return true
+		})
+	}
+
+	return total == safe
+}
+
+// onlyNilSafeUses reports whether every use of the identifier name in list is one
+// that behaves the same for a nil slice and an empty one: an append assigned back to
+// the name, a range, a len or cap, or an index, or a blank assignment. Every occurrence must be such a use.
+func onlyNilSafeUses(list []ast.Stmt, name string) bool {
+	var safe, total int
+
+	for _, s := range list {
+		ast.Inspect(s, func(n ast.Node) bool {
+			if id, ok := n.(*ast.Ident); ok && id.Name == name {
+				total++
+			}
+
+			switch x := n.(type) {
+			case *ast.AssignStmt:
+				// x = append(x, ...)
+				if x.Tok == token.ASSIGN && len(x.Lhs) == 1 && len(x.Rhs) == 1 && isIdent(x.Lhs[0], name) {
+					if call, ok := x.Rhs[0].(*ast.CallExpr); ok && isBuiltinCall(call, "append") && len(call.Args) > 0 && isIdent(call.Args[0], name) {
+						safe += 2
+					}
+				}
+
+				if blankAssign(x, name) {
+					safe++
+				}
+			case *ast.RangeStmt:
+				if isIdent(x.X, name) {
+					safe++
+				}
+			case *ast.CallExpr:
+				if (isBuiltinCall(x, "len") || isBuiltinCall(x, "cap")) && len(x.Args) == 1 && isIdent(x.Args[0], name) {
+					safe++
+				}
+			case *ast.IndexExpr:
+				if isIdent(x.X, name) {
 					safe++
 				}
 			}

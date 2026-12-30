@@ -6,20 +6,31 @@ import (
 	"unicode"
 )
 
+// mayCanonicalReceivers reports whether file holds a method with a named receiver, so that canonicalReceivers need not type-check a file with none.
+func mayCanonicalReceivers(file *ast.File) (found bool) {
+	for _, decl := range file.Decls {
+		if fd, ok := decl.(*ast.FuncDecl); ok && fd.Recv != nil && len(fd.Recv.List) == 1 && len(fd.Recv.List[0].Names) > 0 {
+			return true
+		}
+	}
+
+	return false
+}
+
 // receiverBaseName returns the name of the type in a receiver type expression: the identifier of Server in *Server, of File in *os.File, and of Pair in *Pair[T].
 func receiverBaseName(e ast.Expr) string {
 	switch x := e.(type) {
-	case *ast.ParenExpr:
-		return receiverBaseName(x.X)
-	case *ast.StarExpr:
-		return receiverBaseName(x.X)
 	case *ast.Ident:
 		return x.Name
-	case *ast.SelectorExpr:
-		return x.Sel.Name
 	case *ast.IndexExpr:
 		return receiverBaseName(x.X)
 	case *ast.IndexListExpr:
+		return receiverBaseName(x.X)
+	case *ast.ParenExpr:
+		return receiverBaseName(x.X)
+	case *ast.SelectorExpr:
+		return x.Sel.Name
+	case *ast.StarExpr:
 		return receiverBaseName(x.X)
 	}
 
@@ -48,18 +59,6 @@ func receiverNameTaken(decl *ast.FuncDecl, recv *ast.Ident, name string) (taken 
 	return
 }
 
-// mayCanonicalReceivers reports whether file holds a method with a named receiver, so that canonicalReceivers need not type-check a file with none.
-func mayCanonicalReceivers(file *ast.File) (found bool) {
-	for _, decl := range file.Decls {
-		fd, ok := decl.(*ast.FuncDecl)
-		if ok && fd.Recv != nil && len(fd.Recv.List) == 1 && len(fd.Recv.List[0].Names) > 0 {
-			return true
-		}
-	}
-
-	return false
-}
-
 // This file implements the receiver canonicalisation of -strict: a receiver name that the method body never uses is dropped (func (s *Server) M becomes func (*Server) M, a blank receiver with it), and a receiver the body does use is renamed to the canonical name for its type (see receiverCanonical), every use renamed with it, so srv.Listen becomes s.Listen. The derivation depends only on the type's name, so a per-file pass converges package-wide. The types come from type-checking the file on its own, shared with the other passes that need them (see typesOf in forkmat.go); a receiver whose object cannot be found, or whose canonical name is already spelled anywhere in the method, keeps its name.
 //
 // canonicalReceivers rewrites the receivers of the methods of file in place.
@@ -82,7 +81,6 @@ func canonicalReceivers(file *ast.File, typesOf func() *types.Info) {
 		}
 
 		recv := field.Names[0]
-
 		if recv.Name == "_" {
 			field.Names = nil
 			continue

@@ -12,6 +12,87 @@ import (
 	"testing"
 )
 
+// TestSelectDefaultLast checks that the default clause of a select goes last, like a switch's, unless a comment would be stranded by the move.
+func TestSelectDefaultLast(t *testing.T) {
+	tests := []struct {
+		name, body, want string
+	}{
+		{
+			name: "a default first goes last",
+			body: "select {\ndefault:\nreturn 0\ncase <-done:\nreturn -1\ncase ch <- 1:\nreturn 1\n}",
+			want: "<-done ch<-1 default",
+		},
+		{
+			name: "a default in the middle goes last",
+			body: "select {\ncase <-done:\nreturn -1\ndefault:\nreturn 0\ncase ch <- 1:\nreturn 1\n}",
+			want: "<-done ch<-1 default",
+		},
+		{
+			name: "a default already last stays",
+			body: "select {\ncase <-done:\nreturn -1\ndefault:\nreturn 0\n}",
+			want: "<-done default",
+		},
+		{
+			name: "a comment between clauses keeps the default in place",
+			body: "select {\ncase <-done:\nreturn -1\n// before the default\ndefault:\nreturn 0\ncase ch <- 1:\nreturn 1\n}",
+			want: "<-done default ch<-1",
+		},
+		{
+			name: "a comment inside the default keeps it in place",
+			body: "select {\ndefault:\n// about the default\nreturn 0\ncase <-done:\nreturn -1\n}",
+			want: "default <-done",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			src := "package p\n\nfunc f(ch chan int, done chan struct{}) int {\n" + tt.body + "\n}"
+			fset := token.NewFileSet()
+
+			file, err := parser.ParseFile(fset, "x.go", src, parser.ParseComments|parser.SkipObjectResolution)
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+
+			switchCaseOrder("x.go", file)
+
+			var got string
+
+			ast.Inspect(file, func(n ast.Node) bool {
+				s, ok := n.(*ast.SelectStmt)
+				if !ok {
+					return true
+				}
+
+				var names []string
+
+				for _, cl := range s.Body.List {
+					c := cl.(*ast.CommClause)
+					if c.Comm == nil {
+						names = append(names, "default")
+						continue
+					}
+
+					switch c.Comm.(type) {
+					case *ast.SendStmt:
+						names = append(names, "ch<-1")
+					default:
+						names = append(names, "<-done")
+					}
+				}
+
+				got = strings.Join(names, " ")
+
+				return true
+			})
+
+			if got != tt.want {
+				t.Errorf("order = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 // TestSwitchCaseOrderComments checks that a comment inside a clause still sits in that clause in the printed output. A comment is left alone when moving the clauses would put it in another clause.
 func TestSwitchCaseOrderComments(t *testing.T) {
 	tests := []struct {
@@ -244,88 +325,6 @@ func TestDefaultLast(t *testing.T) {
 			src := "package p\n\nfunc f(x int) int {\n" + tt.body + "\nreturn 0\n}\n"
 
 			if got := strings.Join(caseOrder(t, "x.go", src), ";"); got != tt.want {
-				t.Errorf("order = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-// TestSelectDefaultLast checks that the default clause of a select goes last, like a switch's, unless a comment would be stranded by the move.
-func TestSelectDefaultLast(t *testing.T) {
-	tests := []struct {
-		name, body, want string
-	}{
-		{
-			name: "a default first goes last",
-			body: "select {\ndefault:\nreturn 0\ncase <-done:\nreturn -1\ncase ch <- 1:\nreturn 1\n}",
-			want: "<-done ch<-1 default",
-		},
-		{
-			name: "a default in the middle goes last",
-			body: "select {\ncase <-done:\nreturn -1\ndefault:\nreturn 0\ncase ch <- 1:\nreturn 1\n}",
-			want: "<-done ch<-1 default",
-		},
-		{
-			name: "a default already last stays",
-			body: "select {\ncase <-done:\nreturn -1\ndefault:\nreturn 0\n}",
-			want: "<-done default",
-		},
-		{
-			name: "a comment between clauses keeps the default in place",
-			body: "select {\ncase <-done:\nreturn -1\n// before the default\ndefault:\nreturn 0\ncase ch <- 1:\nreturn 1\n}",
-			want: "<-done default ch<-1",
-		},
-		{
-			name: "a comment inside the default keeps it in place",
-			body: "select {\ndefault:\n// about the default\nreturn 0\ncase <-done:\nreturn -1\n}",
-			want: "default <-done",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			src := "package p\n\nfunc f(ch chan int, done chan struct{}) int {\n" + tt.body + "\n}"
-
-			fset := token.NewFileSet()
-
-			file, err := parser.ParseFile(fset, "x.go", src, parser.ParseComments|parser.SkipObjectResolution)
-			if err != nil {
-				t.Fatalf("parse: %v", err)
-			}
-
-			switchCaseOrder("x.go", file)
-
-			var got string
-
-			ast.Inspect(file, func(n ast.Node) bool {
-				s, ok := n.(*ast.SelectStmt)
-				if !ok {
-					return true
-				}
-
-				var names []string
-
-				for _, cl := range s.Body.List {
-					c := cl.(*ast.CommClause)
-					if c.Comm == nil {
-						names = append(names, "default")
-						continue
-					}
-
-					switch c.Comm.(type) {
-					case *ast.SendStmt:
-						names = append(names, "ch<-1")
-					default:
-						names = append(names, "<-done")
-					}
-				}
-
-				got = strings.Join(names, " ")
-
-				return true
-			})
-
-			if got != tt.want {
 				t.Errorf("order = %q, want %q", got, tt.want)
 			}
 		})

@@ -129,9 +129,7 @@ func (s simplifier) Visit(node ast.Node) ast.Visitor {
 				if fun, _ := ast.Unparen(call.Fun).(*ast.Ident); fun != nil && fun.Name == "len" {
 					// the function called is "len": the bound goes when its argument is the sliced expression itself. The base is evaluated again by the len call in the source, so the two spellings must match and the base must be pure (no calls or receives), or the simplification would repeat or drop an effect: t.s[2:len(t.s)] simplifies, f()[2:len(f())] does not.
 					base := ast.Unparen(n.X)
-					arg := ast.Unparen(call.Args[0])
-
-					if pureExpr(base, false) && types.ExprString(base) == types.ExprString(arg) {
+					if arg := ast.Unparen(call.Args[0]); pureExpr(base, false) && types.ExprString(base) == types.ExprString(arg) {
 						n.High = nil
 					}
 				}

@@ -20,20 +20,6 @@ func importSortOf(t *testing.T, src string) string {
 	return string(sortImportBlocks(fset, file, []byte(src)))
 }
 
-// importSortOwnOf returns src with the import sorting pass applied for a file of the module own.
-func importSortOwnOf(t *testing.T, src, own string) string {
-	t.Helper()
-
-	fset := token.NewFileSet()
-
-	file, err := parser.ParseFile(fset, "x.go", src, parser.ParseComments)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-
-	return string(sortImportBlocksOwn(fset, file, []byte(src), own))
-}
-
 func TestImportSortBlocks(t *testing.T) {
 	tests := []struct {
 		name, src, want string
@@ -77,6 +63,20 @@ func TestImportSortBlocks(t *testing.T) {
 			}
 		})
 	}
+}
+
+// importSortOwnOf returns src with the import sorting pass applied for a file of the module own.
+func importSortOwnOf(t *testing.T, src, own string) string {
+	t.Helper()
+
+	fset := token.NewFileSet()
+
+	file, err := parser.ParseFile(fset, "x.go", src, parser.ParseComments)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+
+	return string(sortImportBlocksOwn(fset, file, []byte(src), own))
 }
 
 func TestImportSortOwnModule(t *testing.T) {

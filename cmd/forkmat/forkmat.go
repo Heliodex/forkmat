@@ -279,8 +279,12 @@ func formatSource(filename string, src []byte, fragmentOk, fromDisk bool, r *rep
 		return nil, err
 	}
 
-	// a generated file keeps the layout its generator wrote, so the fork's passes and the strict layout leave it alone (see generated.go)
+	// a generated file is returned as its generator wrote it, unless -r or -s asks for a change (see generated.go)
 	generated := sourceAdj == nil && isGenerated(file)
+	if generated && rewrite == nil && !*simplifyAST {
+		return src, nil
+	}
+
 	rewritable := sourceAdj == nil && !generated
 
 	if suite := enabledSuite(); len(suite) > 0 && rewritable {

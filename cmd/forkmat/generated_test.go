@@ -30,7 +30,7 @@ func TestGeneratedFileIsNotRewritten(t *testing.T) {
 		},
 		{
 			name: "generated file",
-			src: marker + body,
+			src: marker + body + "\nconst  s = `x`\n",
 			wantVarFirst: false,
 		},
 	}
@@ -75,6 +75,10 @@ func TestGeneratedFileIsNotRewritten(t *testing.T) {
 			out, err := os.ReadFile(name)
 			if err != nil {
 				t.Fatal(err)
+			}
+
+			if !tt.wantVarFirst && string(out) != tt.src {
+				t.Errorf("generated file was changed:\n%s", out)
 			}
 
 			if varFirst := strings.Index(string(out), "var a") < strings.Index(string(out), "func f"); varFirst != tt.wantVarFirst {

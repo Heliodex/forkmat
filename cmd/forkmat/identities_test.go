@@ -93,6 +93,16 @@ func TestBoolIdentities(t *testing.T) {
 			src: "package p\n\nfunc f(x, y bool) bool {\n\t_ = x == true\n\t_ = x == y\n\treturn x\n}\n",
 			want: "package p func f(x, y bool) bool { _ = x _ = x == y return x }",
 		},
+		{
+			name: "platform constant conditions are kept",
+			src: "package p\n\nconst goos = \"linux\"\n\nfunc f(x bool) bool {\n\t_ = x && goos != \"js\" && goos != \"wasip1\"\n\t_ = x || goos == \"windows\"\n\treturn x\n}\n",
+			want: "package p const goos = \"linux\" func f(x bool) bool { _ = x && goos != \"js\" && goos != \"wasip1\" _ = x || goos == \"windows\" return x }",
+		},
+		{
+			name: "named constants are kept",
+			src: "package p\n\nconst on, off = true, false\n\nfunc f(x bool) bool {\n\t_ = x == on\n\t_ = x != off\n\t_ = x == off\n\t_ = x && on\n\t_ = off || x\n\treturn x\n}\n",
+			want: "package p const on, off = true, false func f(x bool) bool { _ = x == on _ = x != off _ = x == off _ = x && on _ = off || x return x }",
+		},
 	}
 
 	for _, tt := range tests {

@@ -99,6 +99,11 @@ func TestFoldBoolReturns(t *testing.T) {
 			want: "func f(x B) B { return !x }",
 		},
 		{
+			name: "a returned named constant is kept",
+			src: "package p\n\nconst debug = false\n\nfunc f(x bool) bool {\n\tif x {\n\t\treturn true\n\t}\n\treturn debug\n}\n",
+			want: "if x { return true } return debug",
+		},
+		{
 			name: "a constant condition is kept",
 			src: "package p\n\nfunc f() bool {\n\tif true {\n\t\treturn true\n\t}\n\treturn false\n}\n",
 			want: "if true { return true } return false",

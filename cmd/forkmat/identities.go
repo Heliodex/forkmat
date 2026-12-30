@@ -2,7 +2,6 @@ package main
 
 import (
 	"go/ast"
-	"go/constant"
 	"go/token"
 	"go/types"
 	"reflect"
@@ -16,14 +15,14 @@ func boolType(info *types.Info, e ast.Expr) bool {
 	return ok && tv.Type != nil && types.Identical(tv.Type, types.Typ[types.Bool])
 }
 
-// constBool reports whether e is a boolean constant, and its value.
+// constBool reports whether e is the predeclared true or false, and its value. Other boolean constants, such as debug or runtime.GOOS == "js", do not qualify: their values can change with an edit or a build target.
 func constBool(info *types.Info, e ast.Expr) (value, ok bool) {
-	tv, ok := info.Types[e]
-	if !ok || tv.Value == nil || tv.Value.Kind() != constant.Bool {
+	id, ok := e.(*ast.Ident)
+	if !ok || id.Name != "true" && id.Name != "false" || info.Uses[id] != types.Universe.Lookup(id.Name) {
 		return false, false
 	}
 
-	return constant.BoolVal(tv.Value), true
+	return id.Name == "true", true
 }
 
 // mayIdentities reports whether file holds an expression identityOperand could rewrite, so that boolIdentities need not type-check a file with none. The scan is by spelling only; the type checker decides each candidate.

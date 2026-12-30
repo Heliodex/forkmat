@@ -54,7 +54,7 @@ func TestCanonicalReceivers(t *testing.T) {
 			want: "func (s *Server) Listen() string { f := func() string { return s.Addr } return f() } func (s Server) Value() string { return s.Addr }",
 		},
 		{
-			name: "a generic receiver takes the type name's first letter",
+			name: "a generic receiver takes the type name's initial",
 			src: "package p\n\ntype Pair[T any] struct{ A T }\n\nfunc (pair *Pair[int]) Get() int { return pair.A }\n",
 			want: "func (p *Pair[int]) Get() int { return p.A }",
 		},
@@ -96,5 +96,33 @@ func TestCanonicalReceivers(t *testing.T) {
 				t.Errorf("got: %s\nwant containing: %s", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestReceiverCanonical(t *testing.T) {
+	tests := map[string]string{
+		"Server": "s",
+		"server": "s",
+		"thingReceiver": "r",
+		"rollbackJournal": "j",
+		"uidAllocator": "a",
+		"depImporter": "i",
+		"HTTPServer": "s",
+		"ServerURL": "u",
+		"UserID": "i",
+		"UserIDs": "i",
+		"URL": "u",
+		"IsSet": "s",
+		"sha256Sum": "s",
+		"HTTP2": "h",
+		"snake_case": "c",
+		"trailing_": "t",
+		"_": "",
+	}
+
+	for base, want := range tests {
+		if got := receiverCanonical(base); got != want {
+			t.Errorf("receiverCanonical(%q) = %q, want %q", base, got, want)
+		}
 	}
 }

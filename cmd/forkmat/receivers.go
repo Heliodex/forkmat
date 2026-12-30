@@ -37,13 +37,41 @@ func receiverBaseName(e ast.Expr) string {
 	return ""
 }
 
-// receiverCanonical returns the canonical receiver name for a method on a type with the given base name: its first letter, lowered, so Server becomes s and Pair becomes p.
-func receiverCanonical(base string) string {
-	for _, r := range base {
-		return string(unicode.ToLower(r))
+// startsWord reports whether a word of a mixed caps or snake case name starts at runes[i]. An acronym is one word, its plural included, so ServerURL is Server and URL, and UserIDs is User and IDs.
+func startsWord(runes []rune, i int) bool {
+	if !unicode.IsLetter(runes[i]) {
+		return false
 	}
 
-	return base
+	if i == 0 || runes[i-1] == '_' {
+		return true
+	}
+
+	if !unicode.IsUpper(runes[i]) {
+		return false
+	}
+
+	if !unicode.IsUpper(runes[i-1]) {
+		return true
+	}
+
+	// the last capital of an acronym starts the next word when lower case follows, other than a plural s
+	rest := runes[i+1:]
+
+	return len(rest) > 0 && unicode.IsLower(rest[0]) && (rest[0] != 's' || len(rest) > 1 && unicode.IsLower(rest[1]))
+}
+
+// receiverCanonical returns the canonical receiver name for a method on a type with the given base name: the initial of its last word, lowered, so rollbackJournal becomes j and Server becomes s.
+func receiverCanonical(base string) string {
+	runes := []rune(base)
+
+	for i := len(runes) - 1; i >= 0; i-- {
+		if startsWord(runes, i) {
+			return string(unicode.ToLower(runes[i]))
+		}
+	}
+
+	return ""
 }
 
 // receiverNameTaken reports whether any identifier in decl other than the receiver name itself is spelled name. It is deliberately by spelling, like the testnames pass: a field or key with that name anywhere in the method keeps the receiver's name, rather than risking the renamed receiver being read as that field.

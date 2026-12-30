@@ -22,6 +22,7 @@ func bareCalls(n ast.Node, calls map[*ast.CallExpr]bool) {
 			return false
 		case *ast.CallExpr:
 			calls[x] = true
+
 			bareCalls(x.Fun, calls)
 
 			return false

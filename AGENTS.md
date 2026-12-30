@@ -1,5 +1,9 @@
 # Docs
 
+# Building
+
+- After each change, rebuild the binary with `go build -o forkmat ./cmd/forkmat` (`~/.local/bin/forkmat` links to it)
+
 # Code style guidelines
 
 - Replace em-dashes (—) with en-dashes (–) in text or comments

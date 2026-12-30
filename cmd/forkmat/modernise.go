@@ -299,6 +299,32 @@ func (r *moderniseRun) analyze(a *analysis.Analyzer) analysisResult {
 	return res
 }
 
+// unnestsPointer reports whether d would remove the key and brace of an embedded pointer literal written without its &, as in {inner: {a: 1}}. The embedlit modernizer recognises a pointer only by the &, and the fields of an embedded pointer cannot be set from the outer literal, so its fix would not compile.
+func (r *moderniseRun) unnestsPointer(d analysis.Diagnostic) (found bool) {
+	for _, file := range r.files {
+		if d.Pos < file.FileStart || d.Pos >= file.FileEnd {
+			continue
+		}
+
+		ast.Inspect(file, func(n ast.Node) bool {
+			kv, ok := n.(*ast.KeyValueExpr)
+			if !ok || kv.Pos() != d.Pos {
+				return !found
+			}
+
+			if lit, ok := kv.Value.(*ast.CompositeLit); ok && lit.Type == nil && lit.Lbrace+1 == d.End {
+				if t := r.info.TypeOf(lit); t != nil {
+					_, found = t.Underlying().(*types.Pointer)
+				}
+			}
+
+			return !found
+		})
+	}
+
+	return
+}
+
 // fixes runs the modernize suite over the file, and returns the edits of the first suggested fix of each diagnostic, in the order the analyzers report them.
 func (r *moderniseRun) fixes() (fixes [][]textEdit) {
 	for _, a := range r.suite {
@@ -306,7 +332,7 @@ func (r *moderniseRun) fixes() (fixes [][]textEdit) {
 	}
 
 	for _, d := range r.diags {
-		if len(d.SuggestedFixes) == 0 {
+		if len(d.SuggestedFixes) == 0 || r.unnestsPointer(d) {
 			continue
 		}
 

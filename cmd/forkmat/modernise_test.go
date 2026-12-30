@@ -184,6 +184,12 @@ func TestModernise(t *testing.T) {
 			want: "package p\n\nvar x interface{}\n",
 		},
 		{
+			name: "an embedded pointer literal without its & keeps its key",
+			goVersion: "1.28",
+			src: "package p\n\ntype inner struct{ a int }\n\ntype outer struct {\n\t*inner\n\tb int\n}\n\nfunc use(outer) {}\n\nfunc f() {\n\tuse({inner: {a: 1}, b: 2})\n}\n",
+			want: "package p\n\ntype inner struct{ a int }\n\ntype outer struct {\n\t*inner\n\tb int\n}\n\nfunc use(outer) {}\n\nfunc f() {\n\tuse({inner: {a: 1}, b: 2})\n}\n",
+		},
+		{
 			name: "modern code is unchanged",
 			goVersion: "1.27",
 			src: "package p\n\nvar x any\n",

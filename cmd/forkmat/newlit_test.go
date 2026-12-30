@@ -66,16 +66,34 @@ func TestNewLiterals(t *testing.T) {
 			unwant: "&T{}",
 		},
 		{
-			name: "a call in an if header keeps new",
-			src: "package p\n\ntype T struct{ A int }\n\nfunc f() bool {\n\tif p := new(T); p != nil {\n\t\treturn true\n\t}\n\treturn false\n}\n",
-			want: "if p := new(T); p != nil {",
-			unwant: "&T{}",
+			name: "a bare call in an if header is parenthesised",
+			src: "package p\n\ntype T struct{ A int }\n\nfunc (*T) M() bool { return true }\n\nfunc g(*T) bool { return true }\n\nfunc f(p *T) {\n\tif q := new(T); q != p {\n\t}\n}\n",
+			want: "if q := (&T{}); q != p {",
+			unwant: "new(T)",
 		},
 		{
-			name: "a call in a for header keeps new",
-			src: "package p\n\ntype T struct{ A int }\n\nfunc f() {\n\tfor p := new(T); p.A < 3; {\n\t\tp.A++\n\t}\n}\n",
-			want: "for p := new(T); p.A < 3; {",
-			unwant: "&T{}",
+			name: "a bare comparison in a header is parenthesised",
+			src: "package p\n\ntype T struct{ A int }\n\nfunc (*T) M() bool { return true }\n\nfunc g(*T) bool { return true }\n\nfunc f(p *T) {\n\tif p == new(T) {\n\t}\n}\n",
+			want: "if p == (&T{}) {",
+			unwant: "new(T)",
+		},
+		{
+			name: "a bare call in a for header is parenthesised",
+			src: "package p\n\ntype T struct{ A int }\n\nfunc (*T) M() bool { return true }\n\nfunc g(*T) bool { return true }\n\nfunc f(p *T) {\n\tfor q := new(T); q.A < 3; {\n\t}\n}\n",
+			want: "for q := (&T{}); q.A < 3; {",
+			unwant: "new(T)",
+		},
+		{
+			name: "a method call in a header",
+			src: "package p\n\ntype T struct{ A int }\n\nfunc (*T) M() bool { return true }\n\nfunc g(*T) bool { return true }\n\nfunc f(p *T) {\n\tif new(T).M() {\n\t} else if new(T).A > 0 {\n\t}\n}\n",
+			want: "if (&T{}).M() {\n\t} else if (&T{}).A > 0 {",
+			unwant: "new(T)",
+		},
+		{
+			name: "an argument in a header needs no parentheses",
+			src: "package p\n\ntype T struct{ A int }\n\nfunc (*T) M() bool { return true }\n\nfunc g(*T) bool { return true }\n\nfunc f(p *T) {\n\tswitch g(new(T)) {\n\t}\n}\n",
+			want: "switch g(&T{}) {",
+			unwant: "new(T)",
 		},
 	}
 

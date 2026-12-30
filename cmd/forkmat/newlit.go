@@ -10,44 +10,56 @@ import (
 // This file implements the new rewrite of -strict: new(T), for a struct type T, is
 // written &T{}, the composite literal of T. A literal reads as the value it builds,
 // and it can set fields by name, which new cannot. new stays for the other types,
-// such as new(int), which have no literal form. A call in the header of a control
-// clause also stays, since a composite literal of a bare type name does not parse
-// there.
+// such as new(int), which have no literal form. In the header of a control clause,
+// where a composite literal of a bare type name does not parse unless something
+// encloses it, the literal is written in parentheses.
 
-// headerCalls returns the calls that lie in the header of a control clause of file.
-func headerCalls(file *ast.File) map[*ast.CallExpr]bool {
-	calls := map[*ast.CallExpr]bool{}
-	mark := func(n ast.Node) {
-		if n == nil {
-			return
+// bareCalls marks the calls of the header node n that nothing encloses: not parentheses, brackets, braces or an argument list.
+func bareCalls(n ast.Node, calls map[*ast.CallExpr]bool) {
+	ast.Inspect(n, func(n ast.Node) bool {
+		switch x := n.(type) {
+		case *ast.BlockStmt, *ast.CompositeLit, *ast.ParenExpr:
+			return false
+		case *ast.CallExpr:
+			calls[x] = true
+			bareCalls(x.Fun, calls)
+
+			return false
+		case *ast.IndexExpr:
+			bareCalls(x.X, calls)
+			return false
+		case *ast.SliceExpr:
+			bareCalls(x.X, calls)
+			return false
 		}
 
-		ast.Inspect(n, func(n ast.Node) bool {
-			if c, ok := n.(*ast.CallExpr); ok {
-				calls[c] = true
-			}
+		return true
+	})
+}
 
-			return true
-		})
+// headerCalls returns the calls of file that lie bare in the header of a control clause (see bareCalls).
+func headerCalls(file *ast.File) map[*ast.CallExpr]bool {
+	calls := map[*ast.CallExpr]bool{}
+	mark := func(nodes ...ast.Node) {
+		for _, n := range nodes {
+			if n != nil {
+				bareCalls(n, calls)
+			}
+		}
 	}
 
 	ast.Inspect(file, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.ForStmt:
-			mark(x.Init)
-			mark(x.Cond)
-			mark(x.Post)
+			mark(x.Init, x.Cond, x.Post)
 		case *ast.IfStmt:
-			mark(x.Init)
-			mark(x.Cond)
+			mark(x.Init, x.Cond)
 		case *ast.RangeStmt:
 			mark(x.X)
 		case *ast.SwitchStmt:
-			mark(x.Init)
-			mark(x.Tag)
+			mark(x.Init, x.Tag)
 		case *ast.TypeSwitchStmt:
-			mark(x.Init)
-			mark(x.Assign)
+			mark(x.Init, x.Assign)
 		}
 
 		return true
@@ -91,12 +103,12 @@ func structNew(c *ast.CallExpr, info *types.Info) (ast.Expr, bool) {
 // gives the types of the file, and is only asked once a call has passed the syntactic
 // checks, so a file without such a call is not type-checked.
 func newLiterals(file *ast.File, typesOf func() *types.Info) {
-	skip := headerCalls(file)
+	bare := headerCalls(file)
 
 	var cands []*ast.CallExpr
 
 	ast.Inspect(file, func(n ast.Node) bool {
-		if c, ok := n.(*ast.CallExpr); ok && !skip[c] && isIdent(c.Fun, "new") {
+		if c, ok := n.(*ast.CallExpr); ok && isIdent(c.Fun, "new") {
 			cands = append(cands, c)
 		}
 
@@ -124,6 +136,14 @@ func newLiterals(file *ast.File, typesOf func() *types.Info) {
 				Lbrace: c.Rparen,
 				Rbrace: c.Rparen,
 			},
+		}
+
+		if bare[c] {
+			repl[c] = &ast.ParenExpr{
+				Lparen: c.Pos(),
+				X: repl[c],
+				Rparen: c.Rparen,
+			}
 		}
 	}
 

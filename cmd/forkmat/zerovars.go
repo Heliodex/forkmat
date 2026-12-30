@@ -50,7 +50,21 @@ func isZeroConstant(v constant.Value) bool {
 	return false
 }
 
-// isZeroValue reports whether e always evaluates to the zero value of its type: a zero constant, or a composite literal of a struct or array type whose elements are all zero values. A slice or map literal is not the zero value (it is non-nil), however empty.
+// writtenOut reports whether e spells its value out: a literal, the predeclared false or nil, or a conversion of one of those. A named constant or an expression of constants can change its value with an edit or a build target.
+func writtenOut(info *types.Info, e ast.Expr) bool {
+	switch x := ast.Unparen(e).(type) {
+	case *ast.BasicLit:
+		return true
+	case *ast.Ident:
+		return (x.Name == "false" || x.Name == "nil") && info.Uses[x] == types.Universe.Lookup(x.Name)
+	case *ast.CallExpr:
+		return len(x.Args) == 1 && info.Types[x.Fun].IsType() && writtenOut(info, x.Args[0])
+	}
+
+	return false
+}
+
+// isZeroValue reports whether e is written as the zero value of its type: a written out zero (see writtenOut), or a composite literal of a struct or array type whose elements are all zero values. A slice or map literal is not the zero value (it is non-nil), however empty.
 func isZeroValue(info *types.Info, e ast.Expr) bool {
 	e = ast.Unparen(e)
 
@@ -79,6 +93,10 @@ func isZeroValue(info *types.Info, e ast.Expr) bool {
 		}
 
 		return true
+	}
+
+	if !writtenOut(info, e) {
+		return false
 	}
 
 	tv, ok := info.Types[e]

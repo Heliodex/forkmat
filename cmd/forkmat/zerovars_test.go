@@ -45,8 +45,13 @@ func TestZeroValueVars(t *testing.T) {
 	}{
 		{
 			name: "typed zero values become var declarations without values",
-			src: "package p\n\ntype MyInt int\n\ntype Point struct{ X, Y int }\n\nconst Zero = 0\n\nfunc f() {\n\tvar a int = 0\n\tvar b *Point = nil\n\tvar c, d string = \"\", \"\"\n\tx := MyInt(0)\n\ty := Point{}\n\tz := Point{0, 0}\n\tw := [3]int{0, 0, 0}\n\tu := Zero\n\tq, r := 0, \"\"\n\t_, _, _, _, _, _, _, _ = a, b, c, d, x, y, z, w\n\t_, _, _ = u, q, r\n}\n",
-			want: "var a int var b *Point var c, d string var x MyInt var y Point var z Point var w [3]int var u int var q int var r string",
+			src: "package p\n\ntype MyInt int\n\ntype Point struct{ X, Y int }\n\nconst Zero = 0\n\nfunc f() {\n\tvar a int = 0\n\tvar b *Point = nil\n\tvar c, d string = \"\", \"\"\n\tx := MyInt(0)\n\ty := Point{}\n\tz := Point{0, 0}\n\tw := [3]int{0, 0, 0}\n\tq, r := 0, \"\"\n\t_, _, _, _, _, _, _, _ = a, b, c, d, x, y, z, w\n\t_, _ = q, r\n}\n",
+			want: "var a int var b *Point var c, d string var x MyInt var y Point var z Point var w [3]int var q int var r string",
+		},
+		{
+			name: "named constants are not written out zeros",
+			src: "package p\n\nconst (\n\tdebug = false\n\tzero = 0\n\tempty = \"\"\n)\n\ntype T struct{ n int }\n\nfunc f() {\n\ta := debug\n\tvar b int = zero\n\tc := string(empty)\n\td := T{zero}\n\te := zero * 2\n\tz := 0\n\t_, _, _, _, _, _ = a, b, c, d, e, z\n}\n",
+			want: "a := debug var b int = zero c := string(empty) d := T{zero} e := zero * 2 var z int",
 		},
 		{
 			name: "a slice of zeroes is not the zero value",

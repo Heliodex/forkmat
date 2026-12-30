@@ -947,6 +947,9 @@ func (p *printer) mergeVarSpecs(d *ast.GenDecl) *ast.GenDecl {
 
 	if len(specs) > 1 {
 		out.Lparen, out.Rparen = d.Lparen, d.Rparen
+	} else if pos := specs[0].(*ast.ValueSpec).Names[0].Pos(); pos.IsValid() {
+		// without parentheses the keyword sits on the line of the names, so that a comment above them is printed above it
+		out.TokPos = pos
 	}
 
 	return out
